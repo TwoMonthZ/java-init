@@ -1,0 +1,489 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>微服务学习工程 · 首页</title>
+<style>
+/* 1. 主题变量：与同目录 rbac.html / netty.html / redis.html 共用一套视觉语言 */
+:root { --bg:#f4f6f8; --fg:#1f2328; --muted:#6e7781; --line:#d8dee4; --line-soft:#eaeef2;
+  --head:#24292f; --head-sub:#c9d1d9; --primary:#1f6feb; --primary-dark:#1a5fd0;
+  --ok:#1a7f37; --ok-soft:#dafbe1; --danger:#cf222e; --danger-soft:#ffebe9;
+  --warn:#9a6700; --warn-soft:#fff8c5; --violet:#8250df; --radius:6px; --shadow:0 1px 2px rgba(27,31,36,.08); }
+/* 2. 重置与原子类 */
+* { box-sizing:border-box; } html, body { height:100%; }
+body { margin:0; background:var(--bg); color:var(--fg); font:13px/1.6 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif; -webkit-font-smoothing:antialiased; }
+h1, h2, h3, h4, p { margin:0; } .muted { color:var(--muted); } .nowrap { white-space:nowrap; }
+.mono { font-family:Consolas,"Courier New",monospace; font-size:12px; }
+/* 3. 顶栏 */
+.topbar { display:flex; align-items:center; gap:14px; flex-wrap:wrap; min-height:56px; padding:11px 22px; color:#fff; background:var(--head); }
+.topbar h1 { display:flex; align-items:center; gap:9px; font-size:16px; white-space:nowrap; }
+.topbar h1 .mark { display:inline-flex; align-items:center; justify-content:center; width:24px; height:24px; font-size:12px; font-weight:700; background:#30363d; border:1px solid #484f58; border-radius:6px; }
+.topbar .env { font-size:11.5px; color:var(--head-sub); }
+.topbar .who { display:flex; align-items:center; gap:8px; flex-wrap:wrap; justify-content:flex-end; margin-left:auto; }
+.topbar .chip { display:inline-flex; align-items:center; gap:6px; padding:2px 10px; font-size:12px; color:var(--head-sub); background:rgba(255,255,255,.08); border:1px solid rgba(255,255,255,.12); border-radius:11px; }
+.topbar .chip b { color:#fff; }
+.dot { display:inline-block; width:8px; height:8px; border-radius:50%; background:#8b949e; }
+.dot.ok { background:#3fb950; } .dot.err { background:#f85149; } .dot.wait { background:#d29922; }
+/* 4. 页面骨架 */
+.wrap { max-width:1320px; margin:0 auto; padding:20px 22px 48px; }
+.hero { margin-bottom:18px; padding:16px 18px; background:#fff; border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow); }
+.hero h2 { margin-bottom:7px; font-size:16px; }
+.hero p { font-size:12.5px; line-height:1.95; color:#424a53; }
+.hero p + p { margin-top:5px; }
+.hero b { color:#0a4fb5; }
+.badge-row { display:flex; flex-wrap:wrap; gap:7px; margin-top:11px; }
+.tag { display:inline-block; padding:0 8px; font-size:11.5px; line-height:20px; border-radius:10px; white-space:nowrap; background:#eaeef2; color:#57606a; border:1px solid #dfe4e9; }
+.tag.blue { background:#ddf4ff; border-color:#b6e3ff; color:#0969da; }
+.tag.green { background:var(--ok-soft); border-color:#aceebb; color:#116329; }
+.tag.gray { background:#f0f2f4; border-color:#e2e6ea; color:var(--muted); }
+.tag.red { background:var(--danger-soft); border-color:#ffcecb; color:#a40e26; }
+.tag.violet { background:#fbefff; border-color:#ecd8ff; color:#8250df; }
+/* 5. 分组 */
+.group { margin-bottom:22px; }
+.group-head { display:flex; align-items:baseline; gap:10px; flex-wrap:wrap; margin-bottom:10px; padding-bottom:7px; border-bottom:2px solid var(--line); }
+.group-head h3 { font-size:14px; } .group-head .sub { font-size:12px; color:var(--muted); }
+.group-head .path { font-family:Consolas,monospace; font-size:11.5px; color:#8b949e; }
+.cards { display:grid; grid-template-columns:repeat(auto-fill,minmax(304px,1fr)); gap:13px; }
+.card { display:flex; flex-direction:column; padding:13px 14px; background:#fff; border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow); transition:border-color .14s,box-shadow .14s; }
+.card.live { border-left:3px solid var(--ok); } .card.dead { border-left:3px solid #c9d1d9; }
+.card:hover { border-color:#b6c2cf; box-shadow:0 3px 10px rgba(27,31,36,.1); }
+.card-head { display:flex; align-items:center; gap:8px; margin-bottom:5px; }
+.card-head h4 { font-size:13.5px; font-weight:600; }
+.card-head .spacer { margin-left:auto; }
+.port { padding:0 7px; font-family:Consolas,monospace; font-size:11.5px; line-height:19px; color:#0a3069; background:#eef4ff; border:1px solid #b6d4fe; border-radius:4px; white-space:nowrap; }
+.status { display:inline-flex; align-items:center; gap:5px; font-size:11.5px; color:var(--muted); white-space:nowrap; }
+.card .desc { flex:1 1 auto; margin-bottom:9px; font-size:12px; line-height:1.75; color:#424a53; }
+.card .jd { margin-bottom:10px; font-size:11px; line-height:1.7; color:#8b949e; }
+.card .jd b { color:#57606a; }
+.card-foot { display:flex; align-items:center; gap:7px; flex-wrap:wrap; }
+a.btn { display:inline-flex; align-items:center; gap:5px; padding:5px 12px; font-size:12.5px; color:var(--fg); text-decoration:none; background:#f6f8fa; border:1px solid #d0d7de; border-radius:5px; transition:background .12s,border-color .12s; }
+a.btn:hover { background:#eef1f4; border-color:#b6c2cf; }
+a.btn.primary { color:#fff; background:var(--primary); border-color:var(--primary); }
+a.btn.primary:hover { background:var(--primary-dark); }
+a.btn.disabled { opacity:.45; pointer-events:none; }
+button { font:inherit; padding:5px 12px; color:var(--fg); background:#f6f8fa; border:1px solid #d0d7de; border-radius:5px; cursor:pointer; }
+button:hover { background:#eef1f4; } button:disabled { opacity:.5; cursor:not-allowed; }
+/* 6. 中间件状态条 */
+.mw { display:grid; grid-template-columns:repeat(auto-fit,minmax(180px,1fr)); gap:10px; margin-bottom:20px; }
+.mw-item { display:flex; align-items:center; gap:9px; padding:9px 12px; background:#fff; border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow); }
+.mw-item .k { font-size:12px; } .mw-item .v { margin-left:auto; font-family:Consolas,monospace; font-size:12px; color:var(--muted); }
+/* 7. 提示框 */
+.tip { margin-top:12px; padding:10px 13px; font-size:12.5px; line-height:1.85; color:#663c00; background:var(--warn-soft); border:1px solid #f0df8a; border-left:4px solid #d4a72c; border-radius:5px; }
+.tip b { color:#7d4e00; }
+.note { margin-top:12px; padding:10px 13px; font-size:12.5px; line-height:1.85; color:#0a3069; background:#eef4ff; border:1px solid #b6d4fe; border-left:4px solid var(--primary); border-radius:5px; }
+code { padding:1px 5px; font-family:Consolas,monospace; font-size:12px; color:#0a3069; background:#eef1f4; border-radius:3px; }
+/* 8. 响应式 */
+@media (max-width:700px) {
+  .topbar { padding:10px 12px; } .topbar .who { width:100%; justify-content:flex-start; margin-left:0; }
+  .wrap { padding:14px 12px 36px; } .cards { grid-template-columns:1fr; }
+}
+</style>
+</head>
+<body>
+<!-- 顶栏：总标题 + 中间件状态 + 一键刷新 -->
+<div class="topbar">
+  <h1><span class="mark">M</span>微服务学习工程</h1>
+  <span class="env">platform / app / lab 三层 · 13 个模块 · 网关 8088</span>
+  <div class="who">
+    <span class="chip"><i class="dot" id="mwDotDb"></i>MySQL <b>3306</b></span>
+    <span class="chip"><i class="dot" id="mwDotRedis"></i>Redis <b>6379</b></span>
+    <span class="chip"><i class="dot" id="mwDotNacos"></i>Nacos <b>8848</b></span>
+    <span class="chip">在线 <b id="liveCount">—</b>/13</span>
+    <button id="btnRefresh" style="padding:3px 11px;font-size:12px">刷新状态</button>
+  </div>
+</div>
+
+<div class="wrap">
+
+  <!-- 说明区：这工程是干什么的 -->
+  <div class="hero">
+    <h2>一个按「知识点」拆开的 Java 微服务学习工程</h2>
+    <p>这套代码原来是一个单体应用，被逐步改造成 <b>platform（底座）/ app（业务）/ lab（学习）</b> 三层。前两层是"像生产代码"的部分：网关、公共库、两条真实业务线；<b>lab 层才是为学习准备的</b>——每个模块只专注一个知识点，接口和页面都把"看不见的东西"变成能点的按钮和能看的数字。</p>
+    <p>点任意一张卡片的「打开」进入该模块的实验台。灰色卡片是服务当前没启动的，按下面「怎么全部起来」里的命令拉起来即可。每个模块的端口都写在卡片上，也可以直接连端口调试，不必经过网关。</p>
+    <div class="badge-row">
+      <span class="tag blue">Spring Boot 2.7.18</span>
+      <span class="tag blue">Spring Cloud 2021.0.5</span>
+      <span class="tag blue">Alibaba Nacos 2021.0.5.0</span>
+      <span class="tag green">MySQL 8.0</span>
+      <span class="tag green">Redis 5.0</span>
+      <span class="tag gray">Caffeine 本地缓存</span>
+      <span class="tag violet">Netty 4.1.101</span>
+      <span class="tag violet">langchain4j 0.35.0</span>
+      <span class="tag gray">JDK 1.8</span>
+    </div>
+  </div>
+
+  <!-- 中间件状态条 -->
+  <div class="mw">
+    <div class="mw-item"><i class="dot" id="mwDb"></i><span class="k">MySQL</span><span class="v" id="mwDbV">检测中…</span></div>
+    <div class="mw-item"><i class="dot" id="mwRedis"></i><span class="k">Redis</span><span class="v" id="mwRedisV">检测中…</span></div>
+    <div class="mw-item"><i class="dot" id="mwNacos"></i><span class="k">Nacos</span><span class="v" id="mwNacosV">检测中…</span></div>
+    <div class="mw-item"><i class="dot" id="mwOllama"></i><span class="k">Ollama（可选）</span><span class="v" id="mwOllamaV">检测中…</span></div>
+  </div>
+
+  <!-- ========== platform 层 ========== -->
+  <div class="group">
+    <div class="group-head">
+      <h3>platform 层 · 底座</h3>
+      <span class="sub">所有模块共用的东西：公共库 + 唯一入口</span>
+      <span class="path">platform/</span>
+    </div>
+    <div class="cards">
+
+      <div class="card" id="card-platform-common">
+        <div class="card-head">
+          <h4>platform-common</h4>
+          <span class="spacer"></span>
+          <span class="tag gray">jar 库</span>
+        </div>
+        <div class="desc">两级缓存（Caffeine L1 + Redis L2）、统一响应封装 ApiResult、缓存失效广播。被 app-yqt / app-masterdata / lab-ai / lab-auth / lab-redis 等模块依赖，<b>不单独启动</b>。</div>
+        <div class="jd"><b>对应 JD：</b>⑤ 存储与缓存组件 · ⑧ 接口契约</div>
+        <div class="card-foot">
+          <span class="status"><i class="dot ok"></i>随依赖它的服务一起加载</span>
+        </div>
+      </div>
+
+      <div class="card" id="card-platform-gateway">
+        <div class="card-head">
+          <h4>platform-gateway</h4>
+          <span class="spacer"></span>
+          <span class="port">8088</span>
+          <span class="status" id="st-platform-gateway"><i class="dot wait"></i>检测中</span>
+        </div>
+        <div class="desc">Spring Cloud Gateway，全工程唯一对外入口。18 条 <code>lb://</code> 路由按前缀透传到 11 个下游服务；承载本页与 4 个静态实验台页面。启动时预热负载均衡子上下文，避免首批请求 500。</div>
+        <div class="jd"><b>对应 JD：</b>② Spring Cloud · ⑥ 服务注册与发现</div>
+        <div class="card-foot">
+          <a class="btn primary" href="/index.html">业务演示台</a>
+          <a class="btn" href="/redis.html">Redis</a>
+          <a class="btn" href="/netty.html">Netty</a>
+          <a class="btn" href="/rbac.html">RBAC</a>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ========== app 层 ========== -->
+  <div class="group">
+    <div class="group-head">
+      <h3>app 层 · 业务</h3>
+      <span class="sub">从原单体拆出来的两条真实业务线，要能跑、能对账、能验收</span>
+      <span class="path">app/</span>
+    </div>
+    <div class="cards">
+
+      <div class="card" id="card-app-yqt">
+        <div class="card-head">
+          <h4>app-yqt</h4>
+          <span class="spacer"></span>
+          <span class="port">8081</span>
+          <span class="status" id="st-app-yqt"><i class="dot wait"></i>检测中</span>
+        </div>
+        <div class="desc">一轻通 OA 集成：待办三动作（推送/办结/撤销）、待阅与预警通知、回调鉴权、token 共享换发、账号映射三级降级（工号→姓名→邮箱）。数据落 MySQL，账号映射走两级缓存。</div>
+        <div class="jd"><b>对应 JD：</b>② Spring Boot · ⑤ 缓存 · ⑥ 幂等</div>
+        <div class="card-foot">
+          <a class="btn primary" href="/index.html">打开演示台</a>
+          <a class="btn" id="lnk-yqt-state" href="/demo/api/state" target="_blank" rel="noopener">/demo/api/state</a>
+        </div>
+      </div>
+
+      <div class="card" id="card-app-masterdata">
+        <div class="card-head">
+          <h4>app-masterdata</h4>
+          <span class="spacer"></span>
+          <span class="port">8082</span>
+          <span class="status" id="st-app-masterdata"><i class="dot wait"></i>检测中</span>
+        </div>
+        <div class="desc">主数据平台接收端：机构/员工/任职三类报文入库，组织树 seq 两段式回填（先父后子，按层级排序），号段表替代达梦 SEQUENCE。对外报文格式是硬契约，一个字都不能改。</div>
+        <div class="jd"><b>对应 JD：</b>⑤ MySQL 设计 · ⑥ 最终一致 · ⑧ 接口契约</div>
+        <div class="card-foot">
+          <a class="btn primary" href="/api/masterdata/orgs" target="_blank" rel="noopener">查看机构表</a>
+          <a class="btn" href="/rest/services/masterdata" target="_blank" rel="noopener">健康检查</a>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- ========== lab 层 ========== -->
+  <div class="group">
+    <div class="group-head">
+      <h3>lab 层 · 学习</h3>
+      <span class="sub">每个模块只讲一个知识点，页面上的每个按钮都对应一条可验证的结论</span>
+      <span class="path">lab/</span>
+    </div>
+    <div class="cards">
+
+      <div class="card" id="card-lab-redis">
+        <div class="card-head">
+          <h4>lab-redis</h4>
+          <span class="spacer"></span>
+          <span class="port">8184</span>
+          <span class="status" id="st-lab-redis"><i class="dot wait"></i>检测中</span>
+        </div>
+        <div class="desc">Redis 深水区：Cluster 下的 key 设计与 hashTag、Lua 原子扣减 vs 非原子超卖、pipeline 批处理与"pipeline 不是事务"的实证、ZSET 延迟队列的抢占式消费。</div>
+        <div class="jd"><b>对应 JD：</b>⑤ Redis Cluster key 设计 / Lua / Stream</div>
+        <div class="card-foot">
+          <a class="btn primary" href="/redis.html">打开实验台</a>
+          <a class="btn" href="/redis/state" target="_blank" rel="noopener">/redis/state</a>
+        </div>
+      </div>
+
+      <div class="card" id="card-lab-mq">
+        <div class="card-head">
+          <h4>lab-mq</h4>
+          <span class="spacer"></span>
+          <span class="port">8185</span>
+          <span class="status" id="st-lab-mq"><i class="dot wait"></i>检测中</span>
+        </div>
+        <div class="desc">消息队列：Redis Stream 的基础读写、消费组与 XPENDING、积压与 <code>XREAD BLOCK</code>、重试与死信、幂等消费、延迟队列。本机没装 RabbitMQ，全用 Stream 讲清"至少一次投递"。</div>
+        <div class="jd"><b>对应 JD：</b>⑤ 消息队列或延迟队列 · ⑥ 幂等</div>
+        <div class="card-foot">
+          <a class="btn primary" href="/mq.html">打开实验台</a>
+          <a class="btn" href="/mq/state" target="_blank" rel="noopener">/mq/state</a>
+        </div>
+      </div>
+
+      <div class="card" id="card-lab-distributed">
+        <div class="card-head">
+          <h4>lab-distributed</h4>
+          <span class="spacer"></span>
+          <span class="port">8186</span>
+          <span class="status" id="st-lab-distributed"><i class="dot wait"></i>检测中</span>
+        </div>
+        <div class="desc">分布式基本功：幂等三档对照、租约与 fencing token、Saga 补偿、重试退避与熔断状态机、服务注册与发现、分布式 ID（含雪花时钟回拨检测）。</div>
+        <div class="jd"><b>对应 JD：</b>⑥ 幂等 / 租约与归属 / 最终一致 / 超时与重试 / 服务发现</div>
+        <div class="card-foot">
+          <a class="btn primary" href="/dist.html">打开实验台</a>
+          <a class="btn" href="/dist/state" target="_blank" rel="noopener">/dist/state</a>
+        </div>
+      </div>
+
+      <div class="card" id="card-lab-web">
+        <div class="card-head">
+          <h4>lab-web</h4>
+          <span class="spacer"></span>
+          <span class="port">8187</span>
+          <span class="status" id="st-lab-web"><i class="dot wait"></i>检测中</span>
+        </div>
+        <div class="desc">HTTP / SSE 网络编程：同步 vs 长轮询 vs SSE 的首字节对比、慢消费者背压、超时链路谁先触发、Keep-Alive 连接复用、线程池参数与 commonPool 陷阱。</div>
+        <div class="jd"><b>对应 JD：</b>⑥ HTTP / SSE · Java 并发包</div>
+        <div class="card-foot">
+          <a class="btn primary" href="/web.html">打开实验台</a>
+          <a class="btn" href="/web/state" target="_blank" rel="noopener">/web/state</a>
+        </div>
+      </div>
+
+      <div class="card" id="card-lab-spring">
+        <div class="card-head">
+          <h4>lab-spring</h4>
+          <span class="spacer"></span>
+          <span class="port">8188</span>
+          <span class="status" id="st-lab-spring"><i class="dot wait"></i>检测中</span>
+        </div>
+        <div class="desc">Spring 深水区：Bean 生命周期完整时序、同类型多 Bean 的 5 种处理方式、自动装配原理（自己写 spring.factories）、本项目里的 6 个设计模式、AOP 代理与自调用失效、<code>@Transactional</code> 六个失效场景。</div>
+        <div class="jd"><b>对应 JD：</b>② 源码阅读 / 设计模式 · ② Spring 原理</div>
+        <div class="card-foot">
+          <a class="btn primary" href="/spring.html">打开实验台</a>
+          <a class="btn" href="/spring/state" target="_blank" rel="noopener">/spring/state</a>
+        </div>
+      </div>
+
+      <div class="card" id="card-lab-ops">
+        <div class="card-head">
+          <h4>lab-ops</h4>
+          <span class="spacer"></span>
+          <span class="port">8189</span>
+          <span class="status" id="st-lab-ops"><i class="dot wait"></i>检测中</span>
+        </div>
+        <div class="desc">运维与可观测：手写指标并输出 Prometheus 文本格式、ThreadLocal 链路追踪与跨线程传递、结构化日志、liveness/readiness 分离、JVM 自查与线程 dump，外加 <code>deploy/</code> 下的部署脚本。</div>
+        <div class="jd"><b>对应 JD：</b>⑦ Linux/Shell / CI-CD / 日志与 APM · ⑧ 部署步骤</div>
+        <div class="card-foot">
+          <a class="btn primary" href="/ops.html">打开实验台</a>
+          <a class="btn" href="/ops/state" target="_blank" rel="noopener">/ops/state</a>
+        </div>
+      </div>
+
+      <div class="card" id="card-lab-ai">
+        <div class="card-head">
+          <h4>lab-ai</h4>
+          <span class="spacer"></span>
+          <span class="port">8182</span>
+          <span class="status" id="st-lab-ai"><i class="dot wait"></i>检测中</span>
+        </div>
+        <div class="desc">LLM 应用：langchain4j 的 Tool / Function Calling、会话记忆落 Redis、四层装饰链（Mock → 文本还原 → 强制重试 → 兜底）、上下文预算与多轮会话管理。provider 可切 mock / local(Ollama) / cloud。</div>
+        <div class="jd"><b>对应 JD：</b>③ Prompt / Tool Calling / 多轮会话 · ④ AI 输出校验与闭环验证</div>
+        <div class="card-foot">
+          <a class="btn primary" href="/ai/state" target="_blank" rel="noopener">查看 AI 状态</a>
+          <a class="btn" href="/ai/session" target="_blank" rel="noopener">会话记忆</a>
+        </div>
+      </div>
+
+      <div class="card" id="card-lab-auth">
+        <div class="card-head">
+          <h4>lab-auth</h4>
+          <span class="spacer"></span>
+          <span class="port">8181</span>
+          <span class="status" id="st-lab-auth"><i class="dot wait"></i>检测中</span>
+        </div>
+        <div class="desc">RBAC 权限：Redis 会话（非 JWT，能立刻踢人）、功能权限 any-of、数据权限四档摊平、组织树 ORG_PATH 前缀匹配、权限热生效不踢人、登录失败计数与账号锁定。</div>
+        <div class="jd"><b>对应 JD：</b>② Spring 原理 · ⑤ Redis 会话 · ⑥ 租约与归属</div>
+        <div class="card-foot">
+          <a class="btn primary" href="/rbac.html">打开权限台</a>
+          <a class="btn" href="/auth/state" target="_blank" rel="noopener">/auth/state</a>
+        </div>
+      </div>
+
+      <div class="card" id="card-lab-netty">
+        <div class="card-head">
+          <h4>lab-netty</h4>
+          <span class="spacer"></span>
+          <span class="port">8183</span>
+          <span class="status" id="st-lab-netty"><i class="dot wait"></i>检测中</span>
+        </div>
+        <div class="desc">Netty：HTTP 与两条裸 TCP 同进程、EventLoop 阻塞 vs 业务线程池的实测加速比、ByteBuf 双指针与 refCnt、ChannelPipeline 顺序、粘包半包与帧解码器。裸 TCP 端口 <b>9199</b> / <b>9198</b> 不经过网关。</div>
+        <div class="jd"><b>对应 JD：</b>⑥ 网络编程 · Java 并发包 · ② 源码阅读（责任链）</div>
+        <div class="card-foot">
+          <a class="btn primary" href="/netty.html">打开实验台</a>
+          <a class="btn" href="/netty/state" target="_blank" rel="noopener">/netty/state</a>
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- 启动说明 -->
+  <div class="hero">
+    <h2>怎么全部起来</h2>
+    <p>这台机器只有 16GB 内存，<b>13 个服务不能同时启动</b>（每个 Spring Boot 进程常驻 150–300MB）。所以启动脚本按组来，并且每个进程限制 <code>-Xmx256m</code>。</p>
+    <p><b>第一步</b>：起中间件（MySQL / Redis / Nacos，可选 Ollama）。<br>
+       <code>start-middleware.bat</code></p>
+    <p><b>第二步</b>：按需要起服务。全量构建一次之后，可以只起某个组。<br>
+       <code>run.bat core</code> —— gateway + app-yqt + app-masterdata + lab-auth（约 1.1GB）<br>
+       <code>run.bat lab&nbsp;&nbsp;</code> —— 9 个 lab 模块（约 2.2GB，建议分两批）<br>
+       <code>run.bat all&nbsp;&nbsp;</code> —— 全部 13 个（内存不够时会 OOM，慎用）</p>
+    <p><b>第三步</b>：回到本页点「刷新状态」，卡片左边变绿就说明那个模块起来了。</p>
+    <div class="tip"><b>红色感叹号？</b>在 IDEA 里点 Run 全部失败，99% 是 <b>Nacos 没启动</b>。这 13 个服务都带 <code>@EnableDiscoveryClient</code>，注册是强制的，连不上 Nacos 会在启动末尾抛 <code>NacosException: Client not connected, current status:STARTING</code> 然后退出。先跑 <code>start-middleware.bat</code>，确认 <code>http://127.0.0.1:8848/nacos</code> 能打开，再点 Run。单机调试不想起 Nacos 时，给 VM options 加 <code>--spring.cloud.nacos.discovery.enabled=false</code> 也能跑起来（只是不注册，网关就找不到它）。</div>
+    <div class="note"><b>端口怎么记：</b>平台与业务段是 <b>808x</b>（8081 yqt / 8082 masterdata / 8088 gateway），学习段是 <b>818x</b>（8181 auth / 8182 ai / 8183 netty / 8184 redis / 8185 mq / 8186 distributed / 8187 web / 8188 spring / 8189 ops）。最后一位数字基本就是模块在列表里的位置，看到 8184 就知道是 Redis。</div>
+  </div>
+
+  <div class="hero">
+    <h2>这套工程对应 JD 的哪些条</h2>
+    <p><b>② Java / Spring Boot / Spring Cloud / 设计模式 / 源码阅读</b> → platform-gateway（路由与过滤器链）、lab-spring（Bean 生命周期、自动装配、AOP、6 个设计模式的真实位置）</p>
+    <p><b>③ LLM 应用核心概念</b> → lab-ai（Tool Calling、多轮会话、上下文预算、四层兜底装饰链）</p>
+    <p><b>④ AI 输出校验与闭环验证</b> → lab-ai 的 ToolCallTextRecoveryModel / ToolCallNudgeModel（把模型"写成文本的工具调用"还原、"该查不查"强制重试），以及全工程的 41 个单元测试</p>
+    <p><b>⑤ MySQL / Redis（Cluster key 设计、Lua、Stream）/ 消息队列</b> → lab-redis（key 设计 + Lua + pipeline + ZSET 延迟队列）、lab-mq（Stream 消费组 / 死信 / 幂等）、platform-common（两级缓存）</p>
+    <p><b>⑥ 分布式常见问题 / HTTP-SSE / 并发包</b> → lab-distributed（幂等、租约、最终一致、重试熔断、服务发现、分布式 ID）、lab-web（SSE、背压、超时链路、线程池）、lab-netty（EventLoop、并发实测）</p>
+    <p><b>⑦ Linux / Shell / CI-CD / 日志与 APM</b> → lab-ops（手写指标 + Prometheus 文本、ThreadLocal 链路、健康检查分离）与 <code>deploy/</code> 下的启动、停止、健康检查、日志轮转脚本</p>
+    <p><b>⑧ 接口契约 / 部署步骤 / 踩坑结论写成文档</b> → <code>README.md</code>（操作手册）与 <code>docs/LEARNING.md</code>（17 章贯穿式学习手册，含 39 条踩坑总账）</p>
+  </div>
+
+</div>
+
+<script>
+(function () {
+  'use strict';
+
+  // 每个模块的探测点：全部走网关的同源相对路径，页面自身不发任何跨域请求。
+  // health 为空表示该模块不单独启动（platform-common 是 jar 库）。
+  var MODULES = [
+    { key: 'platform-gateway', health: '/' },
+    { key: 'app-yqt', health: '/demo/api/state' },
+    { key: 'app-masterdata', health: '/rest/services/masterdata' },
+    { key: 'lab-redis', health: '/redis/state' },
+    { key: 'lab-mq', health: '/mq/state' },
+    { key: 'lab-distributed', health: '/dist/state' },
+    { key: 'lab-web', health: '/web/state' },
+    { key: 'lab-spring', health: '/spring/state' },
+    { key: 'lab-ops', health: '/ops/state' },
+    { key: 'lab-ai', health: '/ai/state' },
+    { key: 'lab-auth', health: '/auth/state' },
+    { key: 'lab-netty', health: '/netty/state' }
+  ];
+  var MW = [
+    { key: 'mysql', label: 'MySQL', probe: '/rest/services/masterdata', dot: 'mwDotDb', dot2: 'mwDb', text: 'mwDbV', okText: '3306 已连接' },
+    { key: 'redis', label: 'Redis', probe: '/redis/state', dot: 'mwDotRedis', dot2: 'mwRedis', text: 'mwRedisV', okText: '6379 已连接' },
+    { key: 'nacos', label: 'Nacos', probe: '/auth/state', dot: 'mwDotNacos', dot2: 'mwNacos', text: 'mwNacosV', okText: '8848 已连接' }
+  ];
+
+  function $(id) { return document.getElementById(id); }
+
+  // 探测一个 URL：只要 HTTP 能通（哪怕业务码不是 200）就认为进程活着。
+  // 用 AbortController 设 4 秒超时，避免某个模块没起时整页卡住十几秒。
+  function probe(url) {
+    var ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    var timer = 0;
+    var opt = { method: 'GET', cache: 'no-store', headers: { 'Accept': 'application/json' } };
+    if (ctrl) { opt.signal = ctrl.signal; timer = window.setTimeout(function () { ctrl.abort(); }, 4000); }
+    return fetch(url, opt).then(function (res) {
+      if (timer) { window.clearTimeout(timer); }
+      return res.ok;
+    }).catch(function () {
+      if (timer) { window.clearTimeout(timer); }
+      return false;
+    });
+  }
+
+  function setStatus(key, live, note) {
+    var el = $('st-' + key);
+    var card = $('card-' + key);
+    if (el) {
+      el.innerHTML = '<i class="dot ' + (live ? 'ok' : 'err') + '"></i>' + (live ? '运行中' : (note || '未启动'));
+    }
+    if (card) {
+      card.className = live ? 'card live' : 'card dead';
+    }
+  }
+
+  function setDot(dotId, ok) {
+    var el = $(dotId);
+    if (el) { el.className = ok ? 'dot ok' : 'dot err'; }
+  }
+
+  function refresh() {
+    var btn = $('btnRefresh');
+    btn.disabled = true;
+    btn.textContent = '检测中…';
+    // 并发探测，任何单个失败都不影响其它卡片
+    var jobs = MODULES.map(function (m) {
+      return probe(m.health).then(function (ok) { setStatus(m.key, ok); return ok; });
+    });
+    // platform-common 没有独立端口，但它是"有没有被加载"的问题，这里固定显示为已就绪
+    setStatus('platform-common', true);
+
+    Promise.all(jobs).then(function (results) {
+      var live = 0, i;
+      for (i = 0; i < results.length; i++) { if (results[i]) { live++; } }
+      // platform-common 也算一个"在"的模块，所以这里的分母是 13（12 个有端口的 + 1 个库）
+      $('liveCount').textContent = String(live + 1);
+    }).then(function () {
+      // 中间件状态用同一批探测结果推断：MySQL 活着 masterdata 才可能起来，等等。
+      // 这里直接复用 MODULES 的探测结果，避免再发一轮请求。
+      return Promise.all(MW.map(function (m) { return probe(m.probe); }));
+    }).then(function (mwResults) {
+      for (var i = 0; i < MW.length; i++) {
+        var m = MW[i], ok = mwResults[i];
+        setDot(m.dot, ok);
+        setDot(m.dot2, ok);
+        var t = $(m.text);
+        if (t) { t.textContent = ok ? m.okText : '未连接'; }
+      }
+      // Ollama 是可选依赖：不探测（它在 11434，与网关不在同一域名路径下，跨源探测会被 CORS 挡），
+      // 直接给出"按需"提示，避免页面上出现一个总是红的点让人误以为环境坏了。
+      setDot('mwOllama', false);
+      var ov = $('mwOllamaV');
+      if (ov) { ov.textContent = '仅 lab-ai provider=local 时需要'; }
+      btn.disabled = false;
+      btn.textContent = '刷新状态';
+    });
+  }
+
+  $('btnRefresh').addEventListener('click', refresh);
+  refresh();
+  // 30 秒自己刷一次，避免放一晚上回来看到的全是过期状态
+  window.setInterval(refresh, 30000);
+})();
+</script>
+</body>
+</html>

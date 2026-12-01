@@ -1,0 +1,985 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Redis 深水区实验台</title>
+<style>
+/* 1. 主题变量：与同目录 netty.html / rbac.html 共用一套视觉语言 */
+:root { --bg:#f4f6f8; --fg:#1f2328; --muted:#6e7781; --line:#d8dee4; --line-soft:#eaeef2;
+  --head:#24292f; --head-sub:#c9d1d9; --primary:#1f6feb; --primary-dark:#1a5fd0;
+  --ok:#1a7f37; --ok-soft:#dafbe1; --danger:#cf222e; --danger-soft:#ffebe9;
+  --warn:#9a6700; --warn-soft:#fff8c5; --violet:#8250df; --radius:6px; --shadow:0 1px 2px rgba(27,31,36,.08); }
+/* 2. 重置与原子类 */
+* { box-sizing:border-box; } html, body { height:100%; }
+body { margin:0; background:var(--bg); color:var(--fg); font:13px/1.6 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif; -webkit-font-smoothing:antialiased; }
+h1, h2, h3, p { margin:0; } .hidden { display:none !important; } .muted { color:var(--muted); }
+.mono { font-family:Consolas,"Courier New",monospace; font-size:12px; } .spacer { margin-left:auto; } .nowrap { white-space:nowrap; }
+/* 3. 控件 */
+button { font:inherit; padding:6px 12px; color:var(--fg); background:#f6f8fa; border:1px solid #d0d7de; border-radius:5px; cursor:pointer; transition:background .12s,border-color .12s,color .12s; }
+button:hover { background:#eef1f4; } button:disabled { opacity:.5; cursor:not-allowed; }
+button.primary { color:#fff; background:var(--primary); border-color:var(--primary); } button.primary:hover { background:var(--primary-dark); }
+button.danger { color:var(--danger); } button.sm { padding:3px 9px; font-size:12px; }
+input[type=text], input[type=number], select { font:inherit; width:100%; padding:6px 9px; color:var(--fg); background:#fff; border:1px solid #d0d7de; border-radius:5px; outline:none; transition:border-color .12s,box-shadow .12s; }
+input:focus, select:focus { border-color:var(--primary); box-shadow:0 0 0 3px rgba(31,111,235,.15); }
+input::placeholder { color:#a8b1ba; } input[type=range] { width:100%; padding:0; margin:8px 0; accent-color:var(--primary); }
+/* 4. 卡片 / 标签 / 徽标 */
+.card { margin-bottom:14px; background:#fff; border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow); }
+.card > h2 { display:flex; align-items:center; gap:8px; padding:9px 12px; font-size:13px; font-weight:600; background:#fafbfc; border-bottom:1px solid var(--line-soft); border-radius:var(--radius) var(--radius) 0 0; }
+.card > .body { padding:12px; }
+.pill { display:inline-block; padding:0 7px; font-size:11px; font-weight:400; line-height:18px; border-radius:9px; background:#eaeef2; color:#57606a; }
+.pill.ok { color:#116329; background:var(--ok-soft); } .pill.err { color:#a40e26; background:var(--danger-soft); } .pill.warn { color:#7d4e00; background:var(--warn-soft); }
+.tag { display:inline-block; padding:0 7px; font-size:11.5px; line-height:19px; border-radius:10px; white-space:nowrap; background:#eaeef2; color:#57606a; border:1px solid #dfe4e9; }
+.tag.blue { background:#ddf4ff; border-color:#b6e3ff; color:#0969da; } .tag.green { background:var(--ok-soft); border-color:#aceebb; color:#116329; }
+.tag.red { background:var(--danger-soft); border-color:#ffcecb; color:#a40e26; } .tag.gray { background:#f0f2f4; border-color:#e2e6ea; color:var(--muted); }
+/* 5. 顶栏 */
+.topbar { display:flex; align-items:center; gap:14px; min-height:54px; padding:10px 20px; color:#fff; background:var(--head); }
+.topbar .sys { display:flex; align-items:baseline; gap:9px; min-width:0; }
+.topbar h1 { display:flex; align-items:center; gap:8px; font-size:15px; white-space:nowrap; }
+.topbar h1 .mark { display:inline-flex; align-items:center; justify-content:center; width:22px; height:22px; font-size:12px; font-weight:700; background:#30363d; border:1px solid #484f58; border-radius:6px; }
+.topbar .env { font-size:11px; color:var(--head-sub); white-space:nowrap; }
+.topbar .who { display:flex; align-items:center; gap:8px; flex-wrap:wrap; justify-content:flex-end; margin-left:auto; }
+.topbar .chip { display:inline-flex; align-items:center; gap:6px; padding:2px 9px; font-size:12px; color:var(--head-sub); background:rgba(255,255,255,.08); border:1px solid rgba(255,255,255,.12); border-radius:11px; }
+.topbar .chip b { color:#fff; }
+.dot { display:inline-block; width:8px; height:8px; border-radius:50%; background:#8b949e; transition:background .2s; }
+.dot.ok { background:#3fb950; animation:pulse 1.8s ease-out infinite; } .dot.err { background:#f85149; }
+@keyframes pulse { 0% { box-shadow:0 0 0 0 rgba(63,185,80,.55); } 100% { box-shadow:0 0 0 7px rgba(63,185,80,0); } }
+/* 6. 布局 + 208px 侧栏 */
+.layout { display:flex; align-items:stretch; min-height:calc(100vh - 54px); }
+.sidenav { flex:0 0 208px; width:208px; padding:12px 10px; background:#fff; border-right:1px solid var(--line); }
+.sidenav .nav-title { padding:4px 8px 8px; font-size:11px; letter-spacing:.5px; color:#8b949e; }
+.sidenav a.nav-item { display:flex; align-items:center; gap:8px; padding:8px 10px; margin-bottom:3px; color:#24292f; border-left:3px solid transparent; border-radius:5px; cursor:pointer; }
+.sidenav a.nav-item:hover { background:#f2f5f8; }
+.sidenav a.nav-item.active { font-weight:600; color:#0a4fb5; background:#eaf2ff; border-left-color:var(--primary); }
+.sidenav a.nav-item .ico { width:14px; font-size:11px; text-align:center; color:#8b949e; }
+.sidenav a.nav-item.active .ico { color:var(--primary); }
+.sidenav .nav-hint { margin-top:14px; padding:9px 10px; font-size:11.5px; line-height:1.7; color:var(--muted); background:#fafbfc; border:1px dashed #dfe4e9; border-radius:5px; }
+.content { flex:1 1 auto; min-width:0; padding:16px 18px 40px; }
+.page { display:none; } .page.active { display:block; }
+.page-head { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:12px; }
+.page-head h2 { font-size:15px; } .page-head .desc { font-size:12px; color:var(--muted); }
+/* 7. 概览 */
+.intro h3 { margin-bottom:6px; font-size:13px; } .intro p { font-size:12.5px; line-height:1.9; } .intro p + p { margin-top:4px; } .intro b { color:#0a4fb5; }
+.stat-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; margin-bottom:14px; }
+.stat { position:relative; overflow:hidden; padding:13px 14px; background:#fff; border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow); }
+.stat .k { font-size:12px; color:var(--muted); }
+.stat .v { font-size:24px; font-weight:600; line-height:1.4; letter-spacing:-.5px; word-break:break-all; }
+.stat .u { margin-left:4px; font-size:12px; font-weight:400; color:var(--muted); }
+.stat .ico { position:absolute; top:8px; right:10px; font-size:18px; color:#e6eaee; }
+.stat.blue .v { color:#0a4fb5; } .stat.green .v { color:var(--ok); } .stat.amber .v { color:var(--warn); } .stat.violet .v { color:var(--violet); }
+.kv-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; }
+.kv-grid .kv-i { padding:7px 9px; background:#fafbfc; border:1px solid var(--line-soft); border-radius:5px; }
+.kv-grid .kv-i .k { font-size:11px; color:var(--muted); } .kv-grid .kv-i .v { font-size:13px; font-weight:600; word-break:break-all; }
+/* 8. 表单 / 响应框 / 表格 */
+.form-row { display:flex; align-items:flex-end; gap:10px; flex-wrap:wrap; }
+.fld { display:flex; flex-direction:column; gap:4px; flex:0 0 160px; min-width:0; } .fld.grow { flex:1 1 240px; }
+.fld > span { font-size:12px; color:#424a53; } .fld > span b { color:var(--primary); }
+.form-tip { margin-top:9px; font-size:11.5px; line-height:1.8; color:var(--muted); }
+pre.resp { margin:0; padding:12px; min-height:64px; max-height:300px; overflow:auto; font-family:Consolas,"Courier New",monospace; font-size:12.5px; line-height:1.7; color:#0a3069; background:#f6f8fa; border:1px solid var(--line-soft); border-radius:5px; white-space:pre-wrap; word-break:break-all; }
+.table-scroll { width:100%; overflow-x:auto; }
+table.grid { width:100%; border-collapse:collapse; font-size:12.5px; }
+table.grid th, table.grid td { padding:7px 10px; text-align:left; vertical-align:middle; border-bottom:1px solid var(--line-soft); white-space:nowrap; }
+table.grid th { font-weight:600; color:#57606a; background:#fafbfc; border-bottom:1px solid var(--line); }
+table.grid tbody tr:nth-child(even) { background:#fbfcfd; } table.grid tbody tr:hover { background:#f2f6fb; }
+table.grid tbody tr:last-child td { border-bottom:none; }
+table.grid td.wrap { min-width:180px; white-space:normal; word-break:break-all; }
+table.grid td.empty { padding:26px 10px; text-align:center; color:var(--muted); }
+/* 9. 对照卡：三种 key 设计 / 两个版本的库存结果 */
+.cmp-grid { display:grid; grid-template-columns:1fr 1fr 1fr; gap:12px; margin-bottom:14px; }
+.cmp-card { display:flex; flex-direction:column; padding:12px 13px; background:#fff; border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow); }
+.cmp-card.bad { border-top:3px solid var(--danger); }
+.cmp-card.mid { border-top:3px solid #d29922; }
+.cmp-card.good { border-top:3px solid var(--ok); }
+.cmp-card h4 { margin:0 0 3px; font-size:13px; }
+.cmp-card .sub { margin-bottom:9px; font-size:11.5px; color:var(--muted); }
+.cmp-card .keys { flex:1 1 auto; display:flex; flex-direction:column; gap:4px; margin-bottom:9px; }
+.cmp-card .key-line { padding:4px 7px; font-family:Consolas,monospace; font-size:11.5px; line-height:1.5; color:#0a3069; background:#f6f8fa; border:1px solid var(--line-soft); border-radius:4px; word-break:break-all; }
+.cmp-card .verdict { padding:8px 10px; font-size:11.5px; line-height:1.75; color:#424a53; background:#fafbfc; border-left:3px solid var(--line); border-radius:0 4px 4px 0; }
+.cmp-card.bad .verdict { background:#fff5f5; border-left-color:var(--danger); }
+.cmp-card.good .verdict { background:#f2fbf5; border-left-color:var(--ok); }
+/* 10. 两版库存结果对照：大数字 + 横向柱 */
+.score-grid { display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-bottom:14px; }
+.score-card { padding:14px 16px; background:#fff; border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow); }
+.score-card.bad { border-left:4px solid var(--danger); } .score-card.good { border-left:4px solid var(--ok); }
+.score-title { display:flex; align-items:center; gap:8px; margin-bottom:8px; font-size:13px; font-weight:600; }
+.score-big { display:flex; align-items:baseline; gap:6px; margin-bottom:2px; }
+.score-num { font-size:38px; font-weight:700; line-height:1.05; letter-spacing:-1.5px; font-variant-numeric:tabular-nums; }
+.score-card.bad .score-num { color:var(--danger); } .score-card.good .score-num { color:var(--ok); }
+.score-unit { font-size:13px; color:var(--muted); }
+.score-kv { display:grid; grid-template-columns:1fr 1fr; gap:5px 12px; margin-top:9px; }
+.score-kv .i { display:flex; justify-content:space-between; padding:4px 8px; font-size:12px; background:#fafbfc; border:1px solid var(--line-soft); border-radius:4px; }
+.score-kv .i b { font-variant-numeric:tabular-nums; }
+.cmp-wrap { margin-bottom:12px; }
+.cmp-row { display:flex; align-items:center; gap:10px; margin-bottom:9px; }
+.cmp-label { flex:0 0 132px; font-size:12px; } .cmp-label .mono { display:block; font-size:11px; color:var(--muted); }
+.cmp-track { flex:1 1 auto; height:22px; overflow:hidden; background:#eef1f4; border-radius:5px; box-shadow:inset 0 1px 2px rgba(27,31,36,.06); }
+.cmp-fill { min-width:3px; height:100%; width:0; background:var(--danger); border-radius:5px; transition:width .55s cubic-bezier(.2,.8,.3,1); }
+.cmp-fill.good { background:var(--ok); } .cmp-fill.info { background:var(--primary); }
+.cmp-val { flex:0 0 96px; font-size:13px; font-weight:600; text-align:right; font-variant-numeric:tabular-nums; }
+.speed-box { display:flex; flex-wrap:wrap; align-items:baseline; gap:6px 12px; margin-bottom:12px; padding:14px 16px; background:linear-gradient(135deg,#f6f8fa 0%,#eef4ff 100%); border:1px solid #d5e2f7; border-radius:6px; }
+.speed-k { font-size:12px; color:var(--muted); }
+.speed-v { font-size:40px; font-weight:700; line-height:1.05; letter-spacing:-1.5px; color:var(--primary); }
+.speed-note { font-size:12px; }
+.conclusion { margin-top:12px; padding:10px 12px; font-size:12.5px; line-height:1.85; color:#663c00; background:var(--warn-soft); border:1px solid #f0df8a; border-left:4px solid #d4a72c; border-radius:5px; }
+.conclusion b { color:#7d4e00; }
+.summary { margin-top:12px; padding:10px 12px; font-size:12.5px; line-height:1.85; color:#0a3069; background:#eef4ff; border:1px solid #b6d4fe; border-left:4px solid var(--primary); border-radius:5px; }
+.summary b { color:#0a4fb5; }
+/* 11. Lua 脚本源码 */
+pre.script { margin:0; padding:12px 14px; overflow:auto; font-family:Consolas,"Courier New",monospace; font-size:12.5px; line-height:1.75; color:#e6edf3; background:#161b22; border-radius:5px; white-space:pre; }
+pre.script .kw { color:#ff7b72; } pre.script .fn { color:#d2a8ff; } pre.script .str { color:#a5d6ff; } pre.script .num { color:#79c0ff; } pre.script .cm { color:#8b949e; }
+.sha-box { display:flex; flex-wrap:wrap; align-items:center; gap:8px; margin-top:10px; padding:8px 11px; font-size:12px; background:#fafbfc; border:1px dashed #dfe4e9; border-radius:5px; }
+.sha-box code { font-family:Consolas,monospace; font-size:12px; color:#0a3069; }
+/* 12. 延迟队列：倒计时条 */
+.queue-box { padding:12px 14px; background:#fafbfc; border:1px solid var(--line-soft); border-radius:6px; }
+.queue-head { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:9px; }
+.queue-big { font-size:30px; font-weight:700; line-height:1.1; color:#0a4fb5; font-variant-numeric:tabular-nums; }
+.count-track { height:10px; overflow:hidden; background:#eaeef2; border-radius:5px; margin:7px 0 9px; }
+.count-fill { height:100%; width:0; background:linear-gradient(90deg,#58a6ff,#1f6feb); border-radius:5px; transition:width .4s linear; }
+.fired-list { display:flex; flex-wrap:wrap; gap:6px; }
+.fired-item { padding:3px 9px; font-size:11.5px; color:#116329; background:var(--ok-soft); border:1px solid #aceebb; border-radius:10px; font-variant-numeric:tabular-nums; }
+/* 13. toast / 空状态 */
+#toastRoot { position:fixed; top:14px; right:14px; z-index:90; display:flex; flex-direction:column; align-items:flex-end; gap:8px; pointer-events:none; }
+.toast { min-width:220px; max-width:380px; padding:9px 13px; font-size:12.5px; color:#fff; border-radius:6px; box-shadow:0 6px 18px rgba(27,31,36,.28); animation:slidein .18s ease-out; }
+.toast.ok { background:var(--ok); } .toast.err { background:var(--danger); } .toast.info { background:var(--head); }
+.toast.out { opacity:0; transform:translateX(12px); transition:all .22s ease-in; } .toast .t-ico { margin-right:6px; font-weight:700; }
+@keyframes slidein { from { opacity:0; transform:translateX(16px); } to { opacity:1; transform:none; } }
+.empty-box { padding:26px 12px; font-size:12.5px; color:var(--muted); text-align:center; }
+.empty-box .big { display:block; margin-bottom:6px; font-size:20px; color:#c3ccd5; }
+/* 14. 响应式 */
+@media (max-width:1040px) { .cmp-grid { grid-template-columns:1fr; } }
+@media (max-width:900px) {
+  .topbar { flex-wrap:wrap; gap:8px; padding:9px 12px; } .topbar .who { width:100%; justify-content:flex-start; margin-left:0; }
+  .layout { flex-direction:column; min-height:0; }
+  .sidenav { display:flex; flex:0 0 auto; width:100%; gap:6px; padding:8px 10px; overflow-x:auto; border-right:none; border-bottom:1px solid var(--line); }
+  .sidenav .nav-title, .sidenav .nav-hint { display:none; }
+  .sidenav a.nav-item { margin-bottom:0; padding:6px 12px; white-space:nowrap; border-left:none; border-bottom:2px solid transparent; border-radius:5px 5px 0 0; }
+  .sidenav a.nav-item.active { border-left-color:transparent; border-bottom-color:var(--primary); }
+  .content { padding:12px 10px 32px; }
+  .stat-grid, .kv-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .score-grid { grid-template-columns:1fr; } .cmp-label { flex-basis:96px; } .cmp-val { flex-basis:78px; }
+}
+@media (max-width:560px) {
+  .stat-grid, .kv-grid { grid-template-columns:1fr; } .fld, .fld.grow { flex:1 1 100%; } .speed-v { font-size:32px; } .score-num { font-size:30px; }
+}
+</style>
+</head>
+<body>
+<!-- 顶栏：标题 + Redis 版本 + 连接状态圆点（每 5 秒刷新） -->
+<div class="topbar">
+  <div class="sys">
+    <h1><span class="mark">R</span>Redis 深水区实验台</h1>
+    <span class="env" id="svcEnv">lab-redis · HTTP 8184 · 经网关 /redis/**</span>
+  </div>
+  <div class="who">
+    <span class="chip">Redis <b id="chipVer">—</b></span>
+    <span class="chip">模式 <b id="chipMode">—</b></span>
+    <span class="chip"><i class="dot" id="statusDot"></i><span id="statusText">检测中…</span></span>
+  </div>
+</div>
+
+<div class="layout">
+  <!-- 左侧导航：5 个学习视图 -->
+  <nav class="sidenav" id="sideNav">
+    <div class="nav-title">学习视图</div>
+    <a class="nav-item active" data-view="overview"><span class="ico">▣</span>概览</a>
+    <a class="nav-item" data-view="keydesign"><span class="ico">⌗</span>Key 设计</a>
+    <a class="nav-item" data-view="lua"><span class="ico">⚡</span>Lua 原子性</a>
+    <a class="nav-item" data-view="pipeline"><span class="ico">⇉</span>Pipeline 批处理</a>
+    <a class="nav-item" data-view="delay"><span class="ico">◔</span>延迟队列</a>
+    <div class="nav-hint">四个实验都在回答同一个问题：<b>Redis 快是单线程给的，坑也是单线程给的</b>。把「以为原子其实不原子」「以为一次其实很多次往返」变成看得见的数字。</div>
+  </nav>
+
+  <main class="content">
+
+    <!-- ========== 视图 1：概览 ========== -->
+    <section class="page active" id="page-overview">
+      <div class="page-head">
+        <h2>概览</h2>
+        <span class="desc">本机 Redis 的真实 INFO 数据，以及四个实验的可调参数</span>
+        <span class="spacer"></span>
+        <button class="sm" id="btnRefreshOverview">刷新</button>
+      </div>
+
+      <div class="card intro">
+        <div class="body">
+          <h3>这个页面在教什么</h3>
+          <p><b>Key 设计</b>：key 里只放稳定标识。放时间戳进去，同一个用户每次操作都产生新 key，既删不掉也用不了 TTL；多 key 要做原子操作时，用 <span class="mono">{hashTag}</span> 把它们拴到同一个 slot。</p>
+          <p><b>Lua 原子性</b>：<span class="mono">GET → 判断 → DECR</span> 是三次独立往返，中间能被别的客户端插进来，于是超卖；同一段逻辑写成 Lua，在 Redis 里一次执行完，就永远不会超卖。</p>
+          <p><b>Pipeline</b>：逐条发是 N 次网络往返，pipeline 是 N/batchSize 次。但 pipeline <b>不是事务</b>——中间一条报错，其余照常生效。</p>
+          <p><b>延迟队列</b>：ZSET 用 score 存到期时间戳，消费者靠 <span class="mono">ZREM</span> 返回 1 来抢占任务，多消费者同时扫也不会重复执行。</p>
+        </div>
+      </div>
+
+      <div class="stat-grid">
+        <div class="stat blue"><div class="k">Redis 版本</div><div class="v" id="stVersion">—</div><div class="ico">◆</div></div>
+        <div class="stat green"><div class="k">已用内存</div><div class="v" id="stMem">—</div><div class="ico">▤</div></div>
+        <div class="stat amber"><div class="k">排队中的延迟任务</div><div class="v" id="stQueue">—</div><div class="ico">◔</div></div>
+        <div class="stat violet"><div class="k">本页实验 key</div><div class="v" id="stLabKeys">—<span class="u">个</span></div><div class="ico">⌗</div></div>
+      </div>
+
+      <div class="card">
+        <h2>服务端信息</h2>
+        <div class="body">
+          <div class="kv-grid" id="serverGrid"><div class="empty-box"><span class="big">◌</span>加载中…</div></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>内存与 keyspace</h2>
+        <div class="body">
+          <div class="kv-grid" id="memGrid"><div class="empty-box"><span class="big">◌</span>加载中…</div></div>
+          <div class="form-tip" id="keyspaceTip">keyspace 里的 db0/db8/db12 是本机其它程序留下的库；本实验台的所有 key 都以 <span class="mono" id="labPrefixTip">lab:keydesign:</span> 之类的 <span class="mono">lab:</span> 前缀开头，可以用 SCAN 单独数出来。</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>实验可调参数 <span class="pill">application.yml · integrated.redis-lab.*</span></h2>
+        <div class="body">
+          <div class="kv-grid" id="propsGrid"><div class="empty-box"><span class="big">◌</span>加载中…</div></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>危险操作</h2>
+        <div class="body">
+          <div class="form-row">
+            <button class="danger" id="btnReset">清理本页所有实验 key</button>
+            <span class="muted" id="resetResult">只会删 lab:keydesign: / lab:lua: / lab:pipeline: / lab:delay: 这几个前缀</span>
+          </div>
+          <div class="form-tip">页面上的 key 只用于演示，随手清掉不影响任何业务数据。清理后重新点各个实验即可重新生成。</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========== 视图 2：Key 设计 ========== -->
+    <section class="page" id="page-keydesign">
+      <div class="page-head">
+        <h2>Key 设计</h2>
+        <span class="desc">三种写法对比：时间戳陷阱 / 无 hash tag 的跨 slot / 三段式 + hashTag</span>
+        <span class="spacer"></span>
+        <button class="primary sm" id="btnRunKey">跑一次</button>
+      </div>
+
+      <div class="card">
+        <div class="body">
+          <div class="form-row">
+            <label class="fld"><span>用户 ID <b>userId</b></span><input type="number" id="keyUserId" value="1001" min="1"></label>
+            <button class="primary" id="btnRunKey2">生成三种写法的 key</button>
+          </div>
+          <div class="form-tip">每次点都会生成新的 key 样本。注意反例里的时间戳一直在变，而正例里的 key 只有 <span class="mono">{1001}</span> 参与哈希。</div>
+        </div>
+      </div>
+
+      <div class="cmp-grid" id="keyCards">
+        <div class="cmp-card bad"><h4>—</h4><div class="sub">加载中…</div><div class="keys"></div><div class="verdict"></div></div>
+        <div class="cmp-card mid"><h4>—</h4><div class="sub">加载中…</div><div class="keys"></div><div class="verdict"></div></div>
+        <div class="cmp-card good"><h4>—</h4><div class="sub">加载中…</div><div class="keys"></div><div class="verdict"></div></div>
+      </div>
+
+      <div class="card">
+        <h2>SCAN 演示 <span class="pill">游标式增量遍历</span></h2>
+        <div class="body">
+          <div class="kv-grid" id="scanGrid"><div class="empty-box"><span class="big">◌</span>加载中…</div></div>
+          <div class="summary" id="scanWhy"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>小结</h2>
+        <div class="body"><div class="summary" id="keySummary"></div></div>
+      </div>
+    </section>
+
+    <!-- ========== 视图 3：Lua 原子性 ========== -->
+    <section class="page" id="page-lua">
+      <div class="page-head">
+        <h2>Lua 原子性</h2>
+        <span class="desc">同一段扣库存逻辑，非原子版 vs Lua 版，并发打同一个 key</span>
+        <span class="spacer"></span>
+        <button class="primary sm" id="btnRunLua">跑一次</button>
+      </div>
+
+      <div class="card">
+        <div class="body">
+          <div class="form-row">
+            <label class="fld"><span>初始库存 <b>initialStock</b></span><input type="number" id="luaStock" value="100" min="1" max="10000"></label>
+            <label class="fld"><span>并发线程 <b>concurrency</b></span><input type="number" id="luaConc" value="8" min="1" max="64"></label>
+            <label class="fld"><span>重复轮数 <b>rounds</b></span><input type="number" id="luaRounds" value="1" min="1" max="5"></label>
+            <button class="primary" id="btnRunLua2">开始对照</button>
+          </div>
+          <div class="form-tip">会真开 <b>concurrency</b> 个线程 + <span class="mono">CountDownLatch</span> 同时放行，各抢 <span class="mono">initialStock × 1.5</span> 次。库存设小一点（如 100）而并发设大一点（如 8 以上），非原子版的超卖几乎必然复现。</div>
+        </div>
+      </div>
+
+      <div class="score-grid" id="luaScores">
+        <div class="score-card bad"><div class="score-title">非原子版 <span class="pill err">GET → 判断 → DECR</span></div><div class="score-big"><span class="score-num">—</span><span class="score-unit">件超卖</span></div><div class="sub muted">加载中…</div></div>
+        <div class="score-card good"><div class="score-title">Lua 版 <span class="pill ok">一次执行完</span></div><div class="score-big"><span class="score-num">—</span><span class="score-unit">件超卖</span></div><div class="sub muted">加载中…</div></div>
+      </div>
+
+      <div class="card">
+        <h2>明细对照</h2>
+        <div class="body">
+          <div class="cmp-wrap" id="luaBars"></div>
+          <div class="table-scroll">
+            <table class="grid" id="luaTable">
+              <thead><tr><th>版本</th><th>初始库存</th><th>尝试次数</th><th>卖出</th><th>被拒</th><th>剩余库存</th><th>是否超卖</th><th>耗时</th></tr></thead>
+              <tbody><tr><td class="empty" colspan="8">点「开始对照」跑一次</td></tr></tbody>
+            </table>
+          </div>
+          <div class="conclusion" id="luaConclusion"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>为什么非原子版会超卖 <span class="pill">三次独立往返</span></h2>
+        <div class="body">
+          <pre class="resp" id="luaWhy"></pre>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>Lua 脚本源码 <span class="pill">在 Redis 里整段原子执行</span></h2>
+        <div class="body">
+          <pre class="script" id="luaScript">加载中…</pre>
+          <div class="sha-box"><span class="muted">脚本 SHA1</span><code id="luaSha">—</code><button class="sm" id="btnReloadScript">重新读取</button></div>
+          <div class="form-tip" id="luaScriptNote"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========== 视图 4：Pipeline ========== -->
+    <section class="page" id="page-pipeline">
+      <div class="page-head">
+        <h2>Pipeline 批处理</h2>
+        <span class="desc">逐条 / pipeline / mget 三种批量写的往返次数对照，外加一个「pipeline 不是事务」的实证</span>
+        <span class="spacer"></span>
+        <button class="primary sm" id="btnRunPipe">跑一次</button>
+      </div>
+
+      <div class="card">
+        <div class="body">
+          <div class="form-row">
+            <label class="fld"><span>写入条数 <b>count</b></span><input type="number" id="pipeCount" value="500" min="10" max="20000"></label>
+            <label class="fld"><span>每批大小 <b>batchSize</b></span><input type="number" id="pipeBatch" value="100" min="1" max="5000"></label>
+            <button class="primary" id="btnRunPipe2">开始对照</button>
+          </div>
+          <div class="form-tip">本机 RTT 极小，所以这里看到的差距已经是「最不利」的情况；换成跨机房调用，差距会成倍放大。</div>
+        </div>
+      </div>
+
+      <div class="speed-box" id="pipeSpeedBox">
+        <span class="speed-k">pipeline 耗时是逐条的</span>
+        <span class="speed-v" id="pipeSpeed">—</span>
+        <span class="speed-note" id="pipeSpeedNote">还没跑</span>
+      </div>
+
+      <div class="card">
+        <h2>三种方式耗时对比</h2>
+        <div class="body">
+          <div class="cmp-wrap" id="pipeBars"></div>
+          <div class="table-scroll">
+            <table class="grid" id="pipeTable">
+              <thead><tr><th>方式</th><th>网络往返次数</th><th>耗时</th><th>说明</th></tr></thead>
+              <tbody><tr><td class="empty" colspan="4">点「开始对照」跑一次</td></tr></tbody>
+            </table>
+          </div>
+          <div class="summary" id="pipeWhy"></div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>pipeline 不是事务 <span class="pill err">中间报错，其余照常生效</span></h2>
+        <div class="body">
+          <div class="form-row"><button class="primary" id="btnPipeError">跑错误隔离实验</button></div>
+          <div class="form-tip">往 pipeline 里塞三条命令：<span class="mono">SET ok1</span>、<span class="mono">INCR 一个非数字 key</span>、<span class="mono">SET ok2</span>。中间那条必然报错。</div>
+          <div style="margin-top:12px">
+            <div class="kv-grid" id="pipeErrGrid"><div class="empty-box"><span class="big">◌</span>点上面的按钮</div></div>
+            <pre class="resp" id="pipeErrResp" style="margin-top:10px; min-height:0"></pre>
+            <div class="conclusion" id="pipeErrConclusion"></div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- ========== 视图 5：延迟队列 ========== -->
+    <section class="page" id="page-delay">
+      <div class="page-head">
+        <h2>延迟队列</h2>
+        <span class="desc">ZSET 存到期时间戳 + ZREM 返回 1 抢占任务，多消费者不会重复执行</span>
+        <span class="spacer"></span>
+        <button class="sm" id="btnRefreshQueue">刷新队列</button>
+      </div>
+
+      <div class="card">
+        <h2>队列状态 <span class="pill">后台线程每 500ms 扫一次</span></h2>
+        <div class="body">
+          <div class="queue-box">
+            <div class="queue-head">
+              <span class="muted">排队中</span>
+              <span class="queue-big" id="qSize">—</span>
+              <span class="muted">个任务</span>
+              <span class="spacer"></span>
+              <span class="tag blue" id="qNextText">—</span>
+            </div>
+            <div class="count-track"><div class="count-fill" id="qTrack"></div></div>
+            <div class="muted" id="qPrecision"></div>
+          </div>
+          <div style="margin-top:12px">
+            <div class="muted" style="margin-bottom:6px">最近被触发的任务</div>
+            <div class="fired-list" id="qFired"><span class="muted">还没有任务到期</span></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>投递一个延迟任务</h2>
+        <div class="body">
+          <div class="form-row">
+            <label class="fld grow"><span>任务 ID <b>taskId</b></span><input type="text" id="delayTaskId" placeholder="留空自动生成"></label>
+            <label class="fld"><span>延迟毫秒 <b>delayMs</b></span><input type="number" id="delayMs" value="3000" min="100" max="600000"></label>
+            <button class="primary" id="btnSubmitDelay">投递</button>
+            <button id="btnBurstDelay">压 100 个同毫秒到期</button>
+          </div>
+          <div class="form-tip">同一个 taskId 重复投递会覆盖 score（ZSET 语义）。要「每个请求都独立执行」就必须给 taskId 加唯一后缀。压测那一批全部设成同一到期时间，用来验证抢占不会重复执行、也不会漏。</div>
+        </div>
+      </div>
+
+      <div class="card">
+        <h2>为什么是 ZREM 而不是先读再删</h2>
+        <div class="body">
+          <pre class="resp">ZRANGEBYSCORE lab:delay:queue 0 &lt;now&gt; LIMIT 0 100   ← 先查出到期任务
+ZREM        lab:delay:queue &lt;taskId&gt;                  ← 再删，返回 1 才算抢到
+
+两个消费者同时 ZRANGEBYSCORE 会拿到同一批 taskId，
+但只有一个的 ZREM 能返回 1；返回 0 的那个直接跳过即可。
+所以「抢占」这件事是由 Redis 的单线程 + ZREM 的返回值保证的，
+不需要额外加锁，也不需要 SETNX 去重。</pre>
+          <div class="form-tip">这里的实现就是用这个模式：服务内有个 daemon 线程每 500ms 扫一次，扫到就逐个 ZREM 抢占，抢到才执行。因此本页的「排队中」数字在到期后会自己归零，不需要点任何按钮。</div>
+        </div>
+      </div>
+    </section>
+
+  </main>
+</div>
+
+<div id="toastRoot"></div>
+
+<script>
+(function () {
+  'use strict';
+
+  // 0. 常量：全部同源相对路径，页面自身不发任何外部请求
+  var API = '/redis';
+  var URL_STATE = API + '/state';
+  var URL_KEY = API + '/lab/key-design';
+  var URL_LUA_COMPARE = API + '/lab/lua/compare';
+  var URL_LUA_SCRIPT = API + '/lab/lua/script';
+  var URL_PIPE = API + '/lab/pipeline';
+  var URL_PIPE_ERR = API + '/lab/pipeline/error-isolation';
+  var URL_DELAY = API + '/lab/delay';
+  var URL_RESET = API + '/admin/reset';
+  var POLL_MS = 5000;   // 概览与服务状态圆点的刷新周期
+  var Q_POLL_MS = 1000; // 延迟队列倒计时的刷新周期（只本地递减，每秒拉一次真值）
+
+  var state = {
+    view: 'overview',
+    online: false,
+    loaded: { overview: false, keydesign: false, lua: false, pipeline: false, delay: false },
+    polling: false,
+    lt: { queue: null, nextDueInMs: null, pollTimer: 0 }
+  };
+
+  // 1. DOM 与格式化
+  function $(id) { return document.getElementById(id); }
+  // 所有插入 innerHTML 的动态文本都必须过这里：响应内容来自网络，这是本页唯一的 XSS 防线
+  function esc(v) {
+    return String(v === null || v === undefined ? '' : v)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
+      .replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+  function pad2(n) { return (n < 10 ? '0' : '') + n; }
+  function fmtInt(v) {
+    var n = Number(v);
+    return isNaN(n) ? '0' : String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
+  }
+  function fmtMs(v) { var n = Number(v); return isNaN(n) ? '— ms' : fmtInt(Math.round(n)) + ' ms'; }
+  function numOr(v, dft) { var n = Number(v); return isNaN(n) ? dft : n; }
+  function fmtClock(ms) { var d = new Date(Number(ms) || Date.now()); return pad2(d.getHours()) + ':' + pad2(d.getMinutes()) + ':' + pad2(d.getSeconds()); }
+  function emptyHtml(txt) { return '<div class="empty-box"><span class="big">◌</span>' + esc(txt) + '</div>'; }
+  function kvGrid(el, pairs) {
+    var html = '', i;
+    for (i = 0; i < pairs.length; i++) {
+      html += '<div class="kv-i"><div class="k">' + esc(pairs[i][0]) + '</div><div class="v">' + esc(pairs[i][1]) + '</div></div>';
+    }
+    el.innerHTML = html;
+  }
+
+  // 2. toast
+  function toast(msg, kind) {
+    var type = kind || 'info';
+    var el = document.createElement('div');
+    el.className = 'toast ' + type;
+    el.innerHTML = '<span class="t-ico">' + (type === 'ok' ? '✔' : (type === 'err' ? '✕' : 'ℹ')) + '</span>' + esc(msg);
+    $('toastRoot').appendChild(el);
+    window.setTimeout(function () {
+      el.className = el.className + ' out';
+      window.setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 240);
+    }, 2600);
+  }
+
+  // 3. 请求封装：统一信封 {code,msg,data,service,timestamp}
+  function ApiError(kind, msg, code) { this.kind = kind; this.message = msg; this.code = code; this.api = true; }
+  function api(url, opt) {
+    return fetch(url, opt).then(function (res) {
+      return res.text().then(function (txt) {
+        var json = null;
+        try { json = txt ? JSON.parse(txt) : null; } catch (e) { json = null; }
+        if (!json) throw new ApiError('json', '响应不是合法 JSON（HTTP ' + res.status + '）', res.status);
+        if (!res.ok) throw new ApiError('http', json.msg || ('请求失败 HTTP ' + res.status), res.status);
+        if (json.code !== 200) throw new ApiError('code', json.msg || '接口返回非 200 业务码', json.code);
+        if (json.data === null || json.data === undefined) throw new ApiError('data', json.msg || '响应 data 为空', json.code);
+        return json.data;
+      });
+    }).catch(function (err) {
+      if (err && err.api) throw err;
+      throw new ApiError('net', '网络异常，无法请求 ' + url, 0);
+    });
+  }
+  function getJson(url) { return api(url, { method: 'GET', cache: 'no-store', headers: { 'Accept': 'application/json' } }); }
+  function postJson(url, body) {
+    var cfg = { method: 'POST', cache: 'no-store', headers: { 'Accept': 'application/json' } };
+    if (body !== undefined) { cfg.headers['Content-Type'] = 'application/json'; cfg.body = JSON.stringify(body); }
+    return api(url, cfg);
+  }
+  function toastErr(err, where) {
+    var prefix = where ? (where + '：') : '';
+    if (!err || !err.api) { toast(prefix + '未知错误', 'err'); return; }
+    if (err.kind === 'net') toast(prefix + '网络异常，接口不可达', 'err');
+    else if (err.kind === 'data') toast(prefix + '响应 data 为空（' + err.message + '）', 'err');
+    else if (err.kind === 'code') toast(prefix + '业务码 ' + err.code + '：' + err.message, 'err');
+    else toast(prefix + err.message, 'err');
+  }
+  function setBusy(btn, on, label) {
+    if (!btn) return;
+    if (on) { btn.setAttribute('data-old-text', btn.textContent); btn.disabled = true; btn.textContent = label || '处理中…'; }
+    else {
+      var old = btn.getAttribute('data-old-text');
+      btn.disabled = false;
+      if (old) btn.textContent = old;
+      btn.removeAttribute('data-old-text');
+    }
+  }
+
+  // 4. 视图切换（首次进入才发请求）
+  var VIEW_ENTER = {
+    overview: function () { refreshOverview(false); },
+    keydesign: function () { if (!state.loaded.keydesign) runKeyDesign(); },
+    lua: function () { if (!state.loaded.lua) loadScript(); },
+    pipeline: function () { },
+    delay: function () { refreshQueue(); startQueuePolling(); }
+  };
+  function goView(name) {
+    if (!VIEW_ENTER[name]) return;
+    state.view = name;
+    var navs = document.querySelectorAll('.sidenav .nav-item'), i;
+    for (i = 0; i < navs.length; i++) {
+      navs[i].className = navs[i].getAttribute('data-view') === name ? 'nav-item active' : 'nav-item';
+    }
+    var pages = document.querySelectorAll('.page'), j;
+    for (j = 0; j < pages.length; j++) {
+      pages[j].className = pages[j].id === ('page-' + name) ? 'page active' : 'page';
+    }
+    if (name !== 'delay') { stopQueuePolling(); }
+    VIEW_ENTER[name]();
+  }
+
+  // 5. 顶栏状态 + 概览
+  function setOnline(ok) {
+    state.online = ok;
+    var dot = $('statusDot');
+    dot.className = ok ? 'dot ok' : 'dot err';
+    $('statusText').textContent = ok ? 'Redis 已连接' : 'Redis 未连接';
+  }
+
+  function refreshOverview(showToast) {
+    if (state.polling) return Promise.resolve();
+    state.polling = true;
+    return getJson(URL_STATE).then(function (d) {
+      setOnline(true);
+      state.loaded.overview = true;
+      var srv = d.server || {};
+      $('chipVer').textContent = srv.version || '—';
+      $('chipMode').textContent = (srv.mode || '—') + (String(srv.clusterEnabled) === '1' ? '（cluster）' : '');
+      $('stVersion').textContent = srv.version || '—';
+      var mem = d.memory || {};
+      $('stMem').textContent = mem.usedMemoryHuman || '—';
+      $('labPrefixTip').textContent = mem.labPrefix || 'lab:keydesign:';
+      // 排队中的延迟任务：接口在 /redis/state 里顺带给了 delayQueueSize
+      $('stQueue').textContent = (d.delayQueueSize === null || d.delayQueueSize === undefined) ? '—' : fmtInt(d.delayQueueSize);
+      // 本页实验 key：后端用 SCAN 数 lab:* 得到，不跟同库其它程序的 key 混在一起
+      $('stLabKeys').innerHTML = (mem.labKeyCount === null || mem.labKeyCount === undefined ? '—' : fmtInt(mem.labKeyCount)) + '<span class="u">个</span>';
+
+      kvGrid($('serverGrid'), [
+        ['Redis 版本', srv.version || '—'],
+        ['运行模式', srv.mode || '—'],
+        ['cluster_enabled', String(srv.clusterEnabled) === '1' ? '1（已开启）' : '0（单机）'],
+        ['TCP 端口', srv.tcpPort || '—'],
+        ['操作系统', (srv.os || '—').trim()],
+        ['服务名', d.service || '—'],
+        ['HTTP 端口', d.port || '—'],
+        ['当前时间', fmtClock(d.now)]
+      ]);
+
+      var pairs = [
+        ['已用内存', mem.usedMemoryHuman || '—'],
+        ['maxmemory', mem.maxmemoryHuman || '—'],
+        ['连接状态', mem.connected === true ? '已连接' : '未连接'],
+        ['实验 key 前缀', mem.labPrefix || '—']
+      ];
+      var ks = mem.keyspace || {}, k, cnt = 0;
+      for (k in ks) { if (Object.prototype.hasOwnProperty.call(ks, k)) { cnt++; pairs.push([k, ks[k]]); } }
+      if (cnt === 0) { pairs.push(['keyspace', '（空）']); }
+      kvGrid($('memGrid'), pairs);
+
+      var p = d.labProps || {};
+      kvGrid($('propsGrid'), [
+        ['luaInitialStock', p.luaInitialStock],
+        ['luaConcurrency', p.luaConcurrency],
+        ['pipelineCount', p.pipelineCount],
+        ['pipelineBatchSize', p.pipelineBatchSize],
+        ['delayPollIntervalMs', p.delayPollIntervalMs],
+        ['网关前缀', '/redis/**'],
+        ['本服务端口', 8184],
+        ['缓存前缀', 'integrated:cache:']
+      ]);
+
+      if (d.error) { toast('Redis 报了错：' + d.error, 'err'); }
+      if (showToast) toast('已刷新', 'ok');
+      return d;
+    }).catch(function (err) {
+      setOnline(false);
+      $('chipVer').textContent = '—'; $('chipMode').textContent = '—';
+      $('serverGrid').innerHTML = emptyHtml('取不到服务端信息，检查 lab-redis 是否在跑');
+      $('memGrid').innerHTML = emptyHtml('—');
+      $('propsGrid').innerHTML = emptyHtml('—');
+      if (showToast) toastErr(err, '刷新概览');
+    }).then(function (r) { state.polling = false; return r; });
+  }
+
+  // 6. Key 设计视图
+  function runKeyDesign() {
+    var uid = numOr($('keyUserId').value, 1001);
+    var btn = $('btnRunKey2');
+    setBusy(btn, true, '生成中…');
+    return getJson(URL_KEY + '?userId=' + encodeURIComponent(uid)).then(function (d) {
+      state.loaded.keydesign = true;
+      var cards = [
+        { cls: 'bad', data: d.badDesign, tag: '反例' },
+        { cls: 'mid', data: d.noHashTag, tag: '半对' },
+        { cls: 'good', data: d.goodDesign, tag: '正例' }
+      ];
+      var html = '', i, j;
+      for (i = 0; i < cards.length; i++) {
+        var c = cards[i], keys = c.data.sampleKeys || [], keyHtml = '';
+        for (j = 0; j < keys.length; j++) { keyHtml += '<div class="key-line">' + esc(keys[j]) + '</div>'; }
+        html += '<div class="cmp-card ' + c.cls + '">'
+          + '<h4>' + esc(c.data.name || '—') + ' <span class="tag ' + (c.cls === 'bad' ? 'red' : (c.cls === 'good' ? 'green' : 'gray')) + '">' + esc(c.tag) + '</span></h4>'
+          + '<div class="sub">' + keys.length + ' 个样本 key</div>'
+          + '<div class="keys">' + keyHtml + '</div>'
+          + '<div class="verdict">' + esc(c.data.verdict || '') + '</div>'
+          + '</div>';
+      }
+      $('keyCards').innerHTML = html;
+
+      var sd = d.scanDemo || {};
+      kvGrid($('scanGrid'), [
+        ['SCAN 匹配到的 key 数', sd.matched],
+        ['每次 COUNT 100，共扫了几批', sd.batchesOf100],
+        ['遍历方式', 'SCAN 游标'],
+        ['对比', 'KEYS 是 O(N) 全量']
+      ]);
+      $('scanWhy').innerHTML = '<b>为什么要用 SCAN：</b>' + esc(sd.whyScan || '');
+      $('keySummary').innerHTML = d.summary || '';
+      return d;
+    }).catch(function (err) {
+      $('keyCards').innerHTML = '<div class="cmp-card bad"><h4>加载失败</h4><div class="verdict">' + esc(err.message || '') + '</div></div>';
+      toastErr(err, 'Key 设计实验');
+    }).then(function (r) { setBusy(btn, false); return r; });
+  }
+
+  // 7. Lua 视图
+  function loadScript() {
+    state.loaded.lua = true;
+    return getJson(URL_LUA_SCRIPT).then(function (d) {
+      $('luaScript').textContent = d.source || '';
+      $('luaSha').textContent = d.md5 || '—';
+      $('luaScriptNote').textContent = d.note || '';
+      return d;
+    }).catch(function (err) { toastErr(err, '读取 Lua 脚本'); });
+  }
+
+  function runLuaCompare() {
+    var stock = numOr($('luaStock').value, 100);
+    var conc = numOr($('luaConc').value, 8);
+    var rounds = numOr($('luaRounds').value, 1);
+    var btn = $('btnRunLua2');
+    setBusy(btn, true, '并发压测中…');
+    $('luaConclusion').textContent = '';
+    return postJson(URL_LUA_COMPARE, { initialStock: stock, concurrency: conc, rounds: rounds }).then(function (d) {
+      state.loaded.lua = true;
+      var non = d.nonAtomic || {}, lua = d.lua || {};
+      var over = Number(non.stockLeft) < 0 ? Math.abs(Number(non.stockLeft)) : 0;
+      var luaOver = Number(lua.stockLeft) < 0 ? Math.abs(Number(lua.stockLeft)) : 0;
+
+      $('luaScores').innerHTML =
+        '<div class="score-card bad"><div class="score-title">非原子版 <span class="pill err">GET → 判断 → DECR</span></div>'
+        + '<div class="score-big"><span class="score-num">' + (non.oversold ? fmtInt(over) : '0') + '</span><span class="score-unit">件超卖</span></div>'
+        + '<div class="sub ' + (non.oversold ? '' : 'muted') + '">' + (non.oversold ? '库存被扣穿，卖出了 ' + fmtInt(non.sold) + ' 件（初始 ' + fmtInt(non.initialStock) + '）' : '本轮没撞上窗口，再跑一次通常就能看到') + '</div>'
+        + '<div class="score-kv">'
+        + '<div class="i"><span>卖出</span><b>' + fmtInt(non.sold) + '</b></div>'
+        + '<div class="i"><span>剩余</span><b>' + fmtInt(non.stockLeft) + '</b></div>'
+        + '<div class="i"><span>并发</span><b>' + fmtInt(non.concurrency) + '</b></div>'
+        + '<div class="i"><span>耗时</span><b>' + fmtMs(non.costMs) + '</b></div>'
+        + '</div></div>'
+        + '<div class="score-card good"><div class="score-title">Lua 版 <span class="pill ok">一次执行完</span></div>'
+        + '<div class="score-big"><span class="score-num">' + fmtInt(luaOver) + '</span><span class="score-unit">件超卖</span></div>'
+        + '<div class="sub muted">' + (lua.rejected ? '被拒 ' + fmtInt(lua.rejected) + ' 次，一件没多卖' : '一件没多卖') + '</div>'
+        + '<div class="score-kv">'
+        + '<div class="i"><span>卖出</span><b>' + fmtInt(lua.sold) + '</b></div>'
+        + '<div class="i"><span>剩余</span><b>' + fmtInt(lua.stockLeft) + '</b></div>'
+        + '<div class="i"><span>被拒</span><b>' + fmtInt(lua.rejected) + '</b></div>'
+        + '<div class="i"><span>耗时</span><b>' + fmtMs(lua.costMs) + '</b></div>'
+        + '</div></div>';
+
+      // 横向柱：卖出件数对比（同一基准，直接看长短）
+      var maxSold = Math.max(Number(non.sold) || 1, Number(lua.sold) || 1, Number(non.initialStock) || 1);
+      function bar(label, sub, val, cls) {
+        var w = Math.max(2, Math.round(val / maxSold * 100));
+        return '<div class="cmp-row"><div class="cmp-label">' + esc(label) + '<span class="mono">' + esc(sub) + '</span></div>'
+          + '<div class="cmp-track"><div class="cmp-fill ' + cls + '" style="width:' + w + '%"></div></div>'
+          + '<div class="cmp-val">' + fmtInt(val) + '</div></div>';
+      }
+      $('luaBars').innerHTML =
+        bar('初始库存', 'initialStock', non.initialStock || lua.initialStock || 0, 'info')
+        + bar('非原子版卖出', '可能 > 库存', non.sold || 0, '')
+        + bar('Lua 版卖出', '永不超过库存', lua.sold || 0, 'good');
+
+      function row(name, o, isLua) {
+        return '<tr><td>' + esc(name) + '</td><td>' + fmtInt(o.initialStock) + '</td><td>' + fmtInt(o.attempts) + '</td>'
+          + '<td><b>' + fmtInt(o.sold) + '</b></td>'
+          + '<td>' + (isLua ? fmtInt(o.rejected) : '—') + '</td>'
+          + '<td>' + (Number(o.stockLeft) < 0 ? '<span class="tag red">' + fmtInt(o.stockLeft) + '</span>' : fmtInt(o.stockLeft)) + '</td>'
+          + '<td>' + (o.oversold ? '<span class="tag red">超卖</span>' : '<span class="tag green">未超卖</span>') + '</td>'
+          + '<td>' + fmtMs(o.costMs) + '</td></tr>';
+      }
+      $('luaTable').querySelector('tbody').innerHTML = row('非原子版', non, false) + row('Lua 版', lua, true);
+
+      $('luaConclusion').innerHTML = '<b>结论：</b>' + esc(d.conclusion || '')
+        + (d.hint ? '<br><b>复现技巧：</b>' + esc(d.hint) : '');
+
+      $('luaWhy').textContent = '非原子版（三次往返，中间可被插入）：\n'
+        + '  stock = GET lab:lua:stock        ← 第 1 次往返，读到 1\n'
+        + '  if (stock > 0) { ... }            ← 在客户端判断，不占 Redis\n'
+        + '  DECRBY lab:lua:stock 1            ← 第 2 次往返，此时库存可能已被别人扣成 -1\n'
+        + '\n'
+        + 'Lua 版（一次往返，整段在 Redis 单线程里执行）：\n'
+        + '  EVALSHA <sha1> 2 lab:lua:stock lab:lua:sold 1\n'
+        + '  → GET 判断与 DECRBY 之间不可能插入任何其它客户端的命令\n'
+        + '\n'
+        + '非原子版的解释：' + (non.why || '—') + '\n'
+        + 'Lua 版的解释：' + (lua.why || '—') + '\n'
+        + (non.errors && non.errors.length ? '\n非原子版采集到的异常样本：\n  ' + non.errors.slice(0, 5).join('\n  ') : '');
+      if (d.lua && d.lua.scriptSha) { $('luaSha').textContent = d.lua.scriptSha; }
+      toast(non.oversold ? '复现成功：非原子版超卖 ' + over + ' 件' : '跑完了，本轮非原子版没超卖，可再点一次', 'ok');
+      return d;
+    }).catch(function (err) {
+      toastErr(err, 'Lua 对照实验');
+    }).then(function (r) { setBusy(btn, false); return r; });
+  }
+
+  // 8. Pipeline 视图
+  function runPipeline() {
+    var count = numOr($('pipeCount').value, 500);
+    var batch = numOr($('pipeBatch').value, 100);
+    var btn = $('btnRunPipe2');
+    setBusy(btn, true, '写入中…');
+    return postJson(URL_PIPE, { count: count, batchSize: batch }).then(function (d) {
+      state.loaded.pipeline = true;
+      var one = Number(d.oneByOneMs) || 0, pipe = Number(d.pipelineMs) || 0, mget = Number(d.mgetReadMs) || 0;
+      var ratio = Number(d.speedup) || 0;
+      var pct = Math.round(ratio * 100);
+      $('pipeSpeed').textContent = pct + '%';
+      $('pipeSpeedNote').textContent = d.speedupText || '';
+      var maxMs = Math.max(one, pipe, mget, 1);
+      var rows = [
+        ['逐条发送', 'N 次往返', one, ''],
+        ['pipeline 分批', 'N/batch 次往返', pipe, 'good'],
+        ['mget 批量读', '1 次往返', mget, 'info']
+      ];
+      var html = '', i;
+      for (i = 0; i < rows.length; i++) {
+        var w = Math.max(2, Math.round(rows[i][2] / maxMs * 100));
+        html += '<div class="cmp-row"><div class="cmp-label">' + esc(rows[i][0]) + '<span class="mono">' + esc(rows[i][1]) + '</span></div>'
+          + '<div class="cmp-track"><div class="cmp-fill ' + rows[i][3] + '" style="width:' + w + '%"></div></div>'
+          + '<div class="cmp-val">' + fmtMs(rows[i][2]) + '</div></div>';
+      }
+      $('pipeBars').innerHTML = html;
+      $('pipeTable').querySelector('tbody').innerHTML =
+        '<tr><td>逐条发送</td><td>' + fmtInt(count) + ' 次</td><td><b>' + fmtMs(one) + '</b></td><td class="wrap">每条命令等一个 RTT，客户端线程绝大部分时间在等网络</td></tr>'
+        + '<tr><td>pipeline 分批</td><td>' + fmtInt(Math.ceil(count / Math.max(1, batch))) + ' 次</td><td><b>' + fmtMs(pipe) + '</b></td><td class="wrap">一批命令打包发出，只等一次 RTT；批次太大要防缓冲撑爆</td></tr>'
+        + '<tr><td>mget 批量读</td><td>1 次</td><td><b>' + fmtMs(mget) + '</b></td><td class="wrap">读场景最优解，命中 ' + fmtInt(d.mgetHits) + ' / ' + fmtInt(d.count) + '</td></tr>';
+      $('pipeWhy').innerHTML = '<b>为什么快：</b>' + esc(d.why || '') + '<br><b>注意：</b>' + esc(d.caution || '');
+      toast('跑完：pipeline 耗时是逐条的 ' + pct + '%', 'ok');
+      return d;
+    }).catch(function (err) {
+      toastErr(err, 'Pipeline 实验');
+    }).then(function (r) { setBusy(btn, false); return r; });
+  }
+
+  function runPipelineError() {
+    var btn = $('btnPipeError');
+    setBusy(btn, true, '执行中…');
+    return postJson(URL_PIPE_ERR).then(function (d) {
+      kvGrid($('pipeErrGrid'), [
+        ['SET ok1 是否生效', d.good1Written === true ? '是（已写入）' : '否'],
+        ['INCR 非数字 key', '报错（预期）'],
+        ['SET ok2 是否生效', d.good2Written === true ? '是（已写入）' : '否'],
+        ['捕获到的异常', d.exceptionThrown ? '有' : '无']
+      ]);
+      $('pipeErrResp').textContent = (d.exceptionThrown ? '抛出的异常：\n' + d.exceptionThrown + '\n\n' : '')
+        + '返回的结果集：' + JSON.stringify(d.pipelineResults || []) + '\n'
+        + 'SET ok1 生效 = ' + d.good1Written + '\n'
+        + 'SET ok2 生效 = ' + d.good2Written;
+      $('pipeErrConclusion').innerHTML = '<b>结论：</b>' + esc(d.conclusion || '')
+        + (d.gotcha ? '<br><b>坑：</b>' + esc(d.gotcha) : '');
+      toast('错误隔离实验完成', 'ok');
+      return d;
+    }).catch(function (err) {
+      toastErr(err, '错误隔离实验');
+    }).then(function (r) { setBusy(btn, false); return r; });
+  }
+
+  // 9. 延迟队列视图
+  function renderQueue(st) {
+    var size = Number(st.queueSize) || 0;
+    $('qSize').textContent = fmtInt(size);
+    $('qNextText').textContent = st.nextDueInText || (size === 0 ? '队列为空' : '—');
+    $('qPrecision').textContent = st.precisionNote || '';
+    var total = Math.max(size, 1);
+    var due = st.nextDueInMs === null || st.nextDueInMs === undefined ? 0 : Number(st.nextDueInMs);
+    // 进度条表示「队首还剩多少时间」：越接近到期越满。没有具体总时长，用 5 秒作为可视化基准。
+    var w = size === 0 ? 0 : Math.max(0, Math.min(100, 100 - Math.min(100, due / 5000 * 100)));
+    $('qTrack').style.width = w + '%';
+    var fired = st.recentFired || [], i, html = '';
+    if (!fired.length) { html = '<span class="muted">还没有任务到期</span>'; }
+    else {
+      for (i = 0; i < fired.length && i < 24; i++) {
+        html += '<span class="fired-item">' + esc(fired[i].taskId) + ' @ ' + esc(fmtClock(fired[i].firedAt)) + '</span>';
+      }
+    }
+    $('qFired').innerHTML = html;
+    state.lt.queue = size;
+    state.lt.nextDueInMs = st.nextDueInMs;
+  }
+
+  function refreshQueue() {
+    return getJson(URL_DELAY + '/state').then(function (d) {
+      renderQueue(d);
+      return d;
+    }).catch(function (err) { toastErr(err, '刷新队列'); });
+  }
+
+  function startQueuePolling() {
+    stopQueuePolling();
+    // 只有停在「延迟队列」页时才轮询，避免后台一直打接口
+    state.lt.pollTimer = window.setInterval(function () {
+      if (state.view !== 'delay') { return; }
+      refreshQueue();
+    }, Q_POLL_MS);
+  }
+  function stopQueuePolling() {
+    if (state.lt.pollTimer) { window.clearInterval(state.lt.pollTimer); state.lt.pollTimer = 0; }
+  }
+
+  function submitDelay() {
+    var btn = $('btnSubmitDelay');
+    var taskId = ($('delayTaskId').value || '').trim();
+    var ms = numOr($('delayMs').value, 3000);
+    var body = { delayMs: ms };
+    if (taskId) { body.taskId = taskId; }
+    setBusy(btn, true, '投递中…');
+    return postJson(URL_DELAY + '/submit', body).then(function (d) {
+      toast('已投递：' + (d.taskId || '') + '，' + fmtInt(d.delayMs) + ' ms 后执行', 'ok');
+      $('delayTaskId').value = '';
+      return refreshQueue();
+    }).catch(function (err) {
+      toastErr(err, '投递延迟任务');
+    }).then(function (r) { setBusy(btn, false); return r; });
+  }
+
+  function burstDelay() {
+    var btn = $('btnBurstDelay');
+    setBusy(btn, true, '压入中…');
+    return postJson(URL_DELAY + '/burst', { count: 100, delayMs: 2000 }).then(function (d) {
+      toast('已压入 ' + fmtInt(d.pushed) + ' 个同毫秒到期任务，2 秒后看队列是否归零', 'ok');
+      return refreshQueue();
+    }).catch(function (err) {
+      toastErr(err, '批量压测');
+    }).then(function (r) { setBusy(btn, false); return r; });
+  }
+
+  // 10. 管理
+  function doReset() {
+    var btn = $('btnReset');
+    setBusy(btn, true, '清理中…');
+    return postJson(URL_RESET).then(function (d) {
+      $('resetResult').textContent = '已删除 ' + fmtInt(d.total) + ' 个 key'
+        + '（keydesign ' + fmtInt(d.deletedKeyDesign) + ' / lua ' + fmtInt(d.deletedLua)
+        + ' / pipeline ' + fmtInt(d.deletedPipeline) + ' / delay ' + fmtInt(d.deletedDelay) + '）';
+      toast('已清理本页实验 key', 'ok');
+      return refreshOverview(false);
+    }).catch(function (err) {
+      toastErr(err, '清理实验 key');
+    }).then(function (r) { setBusy(btn, false); return r; });
+  }
+
+  // 11. 事件绑定（全部用 addEventListener，不用内联 onclick）
+  function bind() {
+    var navs = document.querySelectorAll('.sidenav .nav-item'), i;
+    for (i = 0; i < navs.length; i++) {
+      (function (el) {
+        el.addEventListener('click', function () { goView(el.getAttribute('data-view')); });
+      })(navs[i]);
+    }
+    $('btnRefreshOverview').addEventListener('click', function () { refreshOverview(true); });
+    $('btnRunKey').addEventListener('click', function () { runKeyDesign(); });
+    $('btnRunKey2').addEventListener('click', function () { runKeyDesign(); });
+    $('btnRunLua').addEventListener('click', function () { runLuaCompare(); });
+    $('btnRunLua2').addEventListener('click', function () { runLuaCompare(); });
+    $('btnReloadScript').addEventListener('click', function () { loadScript(); });
+    $('btnRunPipe').addEventListener('click', function () { runPipeline(); });
+    $('btnRunPipe2').addEventListener('click', function () { runPipeline(); });
+    $('btnPipeError').addEventListener('click', function () { runPipelineError(); });
+    $('btnRefreshQueue').addEventListener('click', function () { refreshQueue(); });
+    $('btnSubmitDelay').addEventListener('click', function () { submitDelay(); });
+    $('btnBurstDelay').addEventListener('click', function () { burstDelay(); });
+    $('btnReset').addEventListener('click', function () { doReset(); });
+    // 回车即提交（只对输入框生效）
+    $('delayTaskId').addEventListener('keydown', function (e) { if (e.key === 'Enter') { submitDelay(); } });
+    $('keyUserId').addEventListener('keydown', function (e) { if (e.key === 'Enter') { runKeyDesign(); } });
+  }
+
+  // 12. 启动
+  bind();
+  refreshOverview(false);
+  // 顶栏状态每 5 秒自己刷一次；只在概览页时顺带刷数字，避免打断其它页的操作
+  window.setInterval(function () {
+    if (state.view === 'overview') { refreshOverview(false); }
+    else {
+      getJson(URL_STATE).then(function () { setOnline(true); }).catch(function () { setOnline(false); });
+    }
+  }, POLL_MS);
+})();
+</script>
+</body>
+</html>

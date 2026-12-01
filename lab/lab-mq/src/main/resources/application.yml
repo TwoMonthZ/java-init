@@ -1,0 +1,67 @@
+# 消息队列实验台：Stream 消费组、幂等消费、重试与死信
+server:
+  port: 8185
+
+spring:
+  application:
+    name: lab-mq
+  cloud:
+    nacos:
+      discovery:
+        server-addr: 127.0.0.1:8848
+        namespace: public
+  redis:
+    host: 127.0.0.1
+    port: 6379
+    database: 0
+    timeout: 3000ms
+    lettuce:
+      pool:
+        max-active: 16
+        max-idle: 8
+        min-idle: 2
+
+# 两级缓存（platform-common 里的 CacheAutoConfiguration 读这段）
+integrated:
+  cache:
+    enabled: true
+    redis-enabled: true
+    key-prefix: "integrated:cache:"
+    evict-topic: "integrated:cache:evict"
+    local-max-size: 2000
+    default-ttl-seconds: 300
+
+  # 消息队列实验台（config/MqProperties.java 读这段）
+  # 为什么全放在 integrated.mq 下：本机 Redis 是多个学习模块共用的 db0，
+  # 所有 key 都带 stream-prefix，/mq/admin/reset 才能只清自己、不碰 lab-redis 的缓存。
+  mq:
+    # key 前缀：reset 的 SCAN 匹配串就是它 + "*"
+    stream-prefix: "integrated:mq:"
+    # 默认 stream 名（不含前缀），6 个实验共用，实验 1 造的数据实验 2 立刻能消费到
+    stream: "stream:lab"
+    # 默认消费组；实验 4 的 XCLAIM 重试也在改组里做
+    group: "lab-group"
+    # 默认消费者名（生产上应该是「主机名:进程号」，这样 XPENDING 里能看出是谁）
+    consumer: "consumer-a"
+    # 阻塞读默认超时：刻意压在 5 秒 —— XREAD BLOCK 会占住 Tomcat 请求线程，
+    # 给太大几个人一起点页面就能把 200 个工作线程耗光（见 BacklogLab 类注释）
+    block-timeout-ms: 5000
+    # 重试上限：超过就判定为「毒消息」搬进死信 stream。
+    # 必须有上限，否则一条注定失败的消息会把整个消费组的 PENDING 卡住不降
+    max-retry: 3
+    # 延迟队列后台扫描间隔：这个值直接决定了延迟队列的精度上限
+    # （任务是「被扫到」才执行的，最长会晚一个周期）
+    delay-poll-ms: 500
+    # 幂等去重键 TTL：必须覆盖「最坏情况下的重投间隔」。
+    # 太短 → 重投时键已过期、幂等失效；太长 → 等于用 Redis 当永久去重表，内存被吃光
+    idempotent-ttl-seconds: 3600
+    # 死信 stream（不含前缀）：Redis 没有内置死信队列，这就是「约定的那个名字」
+    dead-letter-stream: "stream:lab:dlq"
+    # 延迟队列 ZSET key（不含前缀）：score 存「执行时刻毫秒戳」，所以能按时间范围捞
+    delay-queue-key: "delay:queue"
+    # 延迟队列已触发记录的 key（不含前缀）
+    delay-fired-key: "delay:fired"
+
+logging:
+  level:
+    com.example.cloud.lab.mq: INFO

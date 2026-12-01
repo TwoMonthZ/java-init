@@ -1,0 +1,195 @@
+# =============================================================================
+# docker-compose.yml —— 一键拉起「依赖 + 业务」的完整环境
+#
+# 【为什么 depends_on 不够，必须配 healthcheck】
+#   简单的 `depends_on: [mysql]` 只保证「mysql 容器**启动**了」，
+#   不保证「mysql **能接受连接**」。而 MySQL 首次启动要初始化数据目录，
+#   通常要 20~40 秒。结果就是业务容器先起来，连库失败，直接退出 ——
+#   这就是「启动顺序问题」，新手 90% 会踩。
+#
+#   正确写法（compose 3.9 / v2 语法）：
+#     depends_on:
+#       mysql:
+#         condition: service_healthy     # ← 关键
+#   配合目标服务的 healthcheck，compose 会真的等到它 healthy 才启动下一个。
+#
+#   ★ 但这个方案也有坑：如果 mysql 运行 3 天后挂了，compose 不会因为
+#     healthy→unhealthy 就重启业务容器。depends_on 只管「启动顺序」，
+#     不管「运行时依赖」。所以业务侧必须有：
+#       - 连接池自动重连（HikariCP 默认有）
+#       - 熔断/重试（Sentinel / Resilience4j）
+#       - readiness 探针反映依赖状态（本实验的 /ops/health/ready 就是这个）
+#     这三者才是真正的「运行时韧性」，depends_on 只解决启动那一次。
+#
+# 用法：
+#   docker compose up -d              # 起全部
+#   docker compose up -d mysql redis nacos   # 只起依赖（开发时最常用）
+#   docker compose logs -f lab-ops    # 看日志
+#   docker compose down -v            # 停并删卷（★ -v 会删数据！）
+# =============================================================================
+
+services:
+  # ----------------------------- MySQL 8 -----------------------------
+  mysql:
+    image: mysql:8.0
+    container_name: lab-mysql
+    restart: unless-stopped       # 宿主机重启后自动拉起；unless-stopped 比 always 更礼貌（手动 stop 的不拉起）
+    environment:
+      MYSQL_ROOT_PASSWORD: root123456
+      MYSQL_DATABASE: microservice_lab
+      TZ: Asia/Shanghai           # ★ 不设的话容器是 UTC，DATETIME 字段会差 8 小时
+    command:
+      - --character-set-server=utf8mb4
+      - --collation-server=utf8mb4_unicode_ci
+      # ★ MySQL 8 默认 caching_sha2_password，老版本 JDBC 驱动（5.x）连不上，
+      #   报 "Unknown initial character set" 或 "Public Key Retrieval is not allowed"。
+      #   三种解法：升级驱动（推荐）/ 加 allowPublicKeyRetrieval=true / 改成 mysql_native_password。
+      - --default-authentication-plugin=mysql_native_password
+      - --max-connections=500
+      - --innodb-buffer-pool-size=512M   # 别超过容器内存的一半，否则会被 OOMKilled
+    ports:
+      - "3307:3306"   # 宿主机映射 3307，避免和本机已装的 MySQL 抢 3306
+    volumes:
+      # 命名卷：数据落在 Docker 管理的目录里，compose down 不会丢（除非加 -v）
+      - mysql-data:/var/lib/mysql
+      # 如需初始化表结构，把 SQL 放到 deploy/init/schema.sql 再打开下面这行。
+      # ★ :ro 只读挂载 —— 容器不该有权改你的初始化脚本。
+      # - ./init/schema.sql:/docker-entrypoint-initdb.d/01-schema.sql:ro
+    healthcheck:
+      # ★ 用 mysqladmin ping 而不是 `nc -z localhost 3306`：
+      #   端口监听不代表能登录（可能还在初始化/被锁）。ping 才是真的能服务。
+      test: ["CMD", "mysqladmin", "ping", "-h", "127.0.0.1", "-uroot", "-proot123456", "--silent"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 40s   # ★ 首次初始化要很久，给足宽限，否则会被误判 unhealthy
+    networks: [lab-net]
+
+  # ----------------------------- Redis -----------------------------
+  redis:
+    image: redis:7-alpine
+    container_name: lab-redis
+    restart: unless-stopped
+    command:
+      - redis-server
+      - --appendonly=yes          # AOF 持久化：重启不丢数据（默认 RDB 可能丢最近几分钟）
+      - --maxmemory=256mb
+      - --maxmemory-policy=allkeys-lru   # ★ 一定要设！否则内存满后写操作直接报 OOM 错误
+                                          #   缓存场景用 allkeys-lru，队列场景必须用 noeviction
+    ports:
+      - "6380:6379"
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      # ★ 用 redis-cli ping 而不是 curl：Redis 的 RESP 协议不是 HTTP。
+      #   返回 PONG 才说明真的活。--no-auth-warning 避免密码警告污染输出。
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+      start_period: 10s
+    networks: [lab-net]
+
+  # ----------------------------- Nacos -----------------------------
+  nacos:
+    image: nacos/nacos-server:v2.2.3
+    container_name: lab-nacos
+    restart: unless-stopped
+    environment:
+      MODE: standalone            # 单机模式；集群模式要配 MySQL 存配置
+      SPRING_DATASOURCE_PLATFORM: mysql
+      MYSQL_SERVICE_HOST: mysql
+      MYSQL_SERVICE_PORT: 3306
+      MYSQL_SERVICE_DB_NAME: nacos_config
+      MYSQL_SERVICE_USER: root
+      MYSQL_SERVICE_PASSWORD: root123456
+      JVM_XMS: 256m               # ★ Nacos 默认 -Xmx2g，在开发机上会把内存吃光
+      JVM_XMX: 256m
+      JVM_XMN: 128m
+      NACOS_AUTH_ENABLE: "false"  # 开发环境关鉴权；生产必须开，否则任何人都能改配置
+      TZ: Asia/Shanghai
+    ports:
+      - "8848:8848"   # HTTP 控制台 + OpenAPI
+      - "9848:9848"   # ★ 2.x 新增的 gRPC 端口。只映射 8848 会导致
+                      #   客户端报 "client not connected" / 长连接失败，这是 Nacos 2.x 最经典的坑。
+      - "9849:9849"
+    volumes:
+      - nacos-data:/home/nacos/data
+      - nacos-logs:/home/nacos/logs
+    depends_on:
+      mysql:
+        condition: service_healthy   # 见文件头：必须等 mysql 真的能连
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "-m", "3", "http://127.0.0.1:8848/nacos/v1/console/health/readiness"]
+      interval: 15s
+      timeout: 5s
+      retries: 10
+      start_period: 60s   # Nacos 启动慢，60 秒宽限
+    networks: [lab-net]
+
+  # --------------------------- 业务服务 A ---------------------------
+  lab-ops:
+    build:
+      context: ..                       # 构建上下文是项目根（Dockerfile 要 COPY pom.xml 与两个模块）
+      dockerfile: deploy/Dockerfile
+    image: microservice-lab/lab-ops:2.0.0
+    container_name: lab-ops
+    restart: unless-stopped
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      # ★ 覆盖 yml 里的 127.0.0.1：容器里的 localhost 是容器自己，
+      #   要连别的容器必须用 compose 的服务名（compose 内置 DNS 会解析）。
+      #   这是容器化最经典的坑：本地能跑、容器里连不上数据库。
+      SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: nacos:8848
+      SPRING_REDIS_HOST: redis
+      SPRING_REDIS_PORT: 6379
+      TZ: Asia/Shanghai
+    ports:
+      - "8189:8189"
+    depends_on:
+      redis:
+        condition: service_healthy
+      nacos:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "-m", "4", "http://127.0.0.1:8189/ops/health/ready"]
+      interval: 15s
+      timeout: 5s      # ★ timeout 必须 < interval
+      retries: 3
+      start_period: 40s
+    networks: [lab-net]
+
+  # --------------------------- 业务服务 B ---------------------------
+  # 第二个服务只是为了演示「多服务 + 依赖编排」，你可以换成 lab-gateway。
+  lab-gateway:
+    image: microservice-lab/lab-gateway:2.0.0
+    container_name: lab-gateway
+    restart: unless-stopped
+    environment:
+      SPRING_PROFILES_ACTIVE: docker
+      SPRING_CLOUD_NACOS_DISCOVERY_SERVER_ADDR: nacos:8848
+      TZ: Asia/Shanghai
+    ports:
+      - "8080:8080"
+    depends_on:
+      nacos:
+        condition: service_healthy
+      lab-ops:
+        condition: service_healthy   # 网关起来时后端至少是就绪的
+    healthcheck:
+      test: ["CMD", "curl", "-sf", "-m", "4", "http://127.0.0.1:8080/actuator/health"]
+      interval: 15s
+      timeout: 5s
+      retries: 3
+      start_period: 40s
+    networks: [lab-net]
+
+volumes:
+  mysql-data:
+  redis-data:
+  nacos-data:
+  nacos-logs:
+
+networks:
+  lab-net:
+    driver: bridge

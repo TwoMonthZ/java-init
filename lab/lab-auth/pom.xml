@@ -1,0 +1,83 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.example.cloud</groupId>
+        <artifactId>microservice-lab</artifactId>
+        <version>2.0.0</version>
+        <relativePath>../../pom.xml</relativePath>
+    </parent>
+
+    <artifactId>lab-auth</artifactId>
+    <packaging>jar</packaging>
+    <name>lab-auth</name>
+    <description>权限服务(8084)：登录认证、用户、单位、角色、权限（RBAC + 数据权限），
+         token 与会话落 Redis，权限解析走 Caffeine + Redis 两级缓存</description>
+
+    <dependencies>
+        <!-- 公共库：统一响应 ApiResult + 两级缓存 TwoLevelCacheManager(Caffeine L1 + Redis L2) -->
+        <dependency>
+            <groupId>com.example.cloud</groupId>
+            <artifactId>platform-common</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>com.alibaba.cloud</groupId>
+            <artifactId>spring-cloud-starter-alibaba-nacos-discovery</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-web</artifactId>
+        </dependency>
+
+        <!-- MySQL8 访问：本服务自己的库 integrated_cloud -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-jdbc</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>com.mysql</groupId>
+            <artifactId>mysql-connector-j</artifactId>
+            <scope>runtime</scope>
+        </dependency>
+
+        <!--
+          只要 BCrypt 密码编码器，**不引 spring-boot-starter-security**。
+          理由：starter-security 会自动装配一整套 Servlet 过滤器链（默认开启表单登录、
+          HTTP Basic、CSRF、所有请求 requireAll），和我们自己写的 AuthInterceptor 抢同一层
+          职责，必须再去写 SecurityFilterChain 把它整条关掉——纯粹是负收益。
+          本服务用的是"网关注入 + 拦截器校验 + Redis 会话"的轻量方案，
+          只需要 spring-security-crypto 里的 BCryptPasswordEncoder。
+          版本由 spring-boot-starter-parent 的 spring-security-bom 统一管理。
+        -->
+        <dependency>
+            <groupId>org.springframework.security</groupId>
+            <artifactId>spring-security-crypto</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>com.alibaba</groupId>
+            <artifactId>fastjson</artifactId>
+        </dependency>
+
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <finalName>lab-auth</finalName>
+        <plugins>
+            <plugin>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+            </plugin>
+        </plugins>
+    </build>
+</project>

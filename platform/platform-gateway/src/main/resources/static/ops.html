@@ -1,0 +1,1479 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>运维与可观测实验台</title>
+<style>
+/* =====================================================================
+   1. 主题变量：与同目录 netty.html / rbac.html 保持同一套视觉语言。
+      统一变量是「一个工程多个学习页看起来像一个系统」的最低成本做法。
+   ===================================================================== */
+:root { --bg:#f4f6f8; --fg:#1f2328; --muted:#6e7781; --line:#d8dee4; --line-soft:#eaeef2;
+  --head:#24292f; --head-sub:#c9d1d9; --primary:#1f6feb; --primary-dark:#1a5fd0;
+  --ok:#1a7f37; --ok-soft:#dafbe1; --danger:#cf222e; --danger-soft:#ffebe9;
+  --warn:#9a6700; --warn-soft:#fff8c5; --violet:#8250df; --radius:6px; --shadow:0 1px 2px rgba(27,31,36,.08); }
+/* 2. 重置 + 原子类 */
+* { box-sizing:border-box; } html, body { height:100%; }
+body { margin:0; background:var(--bg); color:var(--fg); font:13px/1.6 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif; -webkit-font-smoothing:antialiased; }
+h1, h2, h3, p { margin:0; } .hidden { display:none !important; } .muted { color:var(--muted); }
+.mono { font-family:Consolas,"Courier New",monospace; font-size:12px; } .spacer { margin-left:auto; } .nowrap { white-space:nowrap; }
+/* 3. 控件 */
+button { font:inherit; padding:6px 12px; color:var(--fg); background:#f6f8fa; border:1px solid #d0d7de; border-radius:5px; cursor:pointer; transition:background .12s,border-color .12s,color .12s; }
+button:hover { background:#eef1f4; } button:disabled { opacity:.5; cursor:not-allowed; }
+button.primary { color:#fff; background:var(--primary); border-color:var(--primary); } button.primary:hover { background:var(--primary-dark); }
+button.sm { padding:3px 9px; font-size:12px; }
+input[type=text], input[type=number], select { font:inherit; width:100%; padding:6px 9px; color:var(--fg); background:#fff; border:1px solid #d0d7de; border-radius:5px; outline:none; transition:border-color .12s,box-shadow .12s; }
+input:focus, select:focus { border-color:var(--primary); box-shadow:0 0 0 3px rgba(31,111,235,.15); }
+input::placeholder { color:#a8b1ba; }
+/* 4. 卡片 / 徽标 / 标签 */
+.card { margin-bottom:14px; background:#fff; border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow); }
+.card > h2 { display:flex; align-items:center; gap:8px; padding:9px 12px; font-size:13px; font-weight:600; background:#fafbfc; border-bottom:1px solid var(--line-soft); border-radius:var(--radius) var(--radius) 0 0; }
+.card > .body { padding:12px; }
+.pill { display:inline-block; padding:0 7px; font-size:11px; font-weight:400; line-height:18px; border-radius:9px; background:#eaeef2; color:#57606a; }
+.pill.ok { color:#116329; background:var(--ok-soft); } .pill.err { color:#a40e26; background:var(--danger-soft); } .pill.warn { color:#7d4e00; background:var(--warn-soft); }
+.tag { display:inline-block; padding:0 7px; font-size:11.5px; line-height:19px; border-radius:10px; white-space:nowrap; background:#eaeef2; color:#57606a; border:1px solid #dfe4e9; }
+.tag.blue { background:#ddf4ff; border-color:#b6e3ff; color:#0969da; } .tag.green { background:var(--ok-soft); border-color:#aceebb; color:#116329; }
+.tag.gray { background:#f0f2f4; border-color:#e2e6ea; color:var(--muted); } .tag.amber { background:var(--warn-soft); border-color:#f5e6a8; color:#7d4e00; }
+.tag.red { background:var(--danger-soft); border-color:#ffcecb; color:#a40e26; } .tag.violet { background:#f5f0ff; border-color:#e2d6ff; color:#6b3fbf; }
+/* 5. 顶栏（服务状态小圆点：绿=在线，红=离线） */
+.topbar { display:flex; align-items:center; gap:14px; min-height:54px; padding:10px 20px; color:#fff; background:var(--head); }
+.topbar .sys { display:flex; align-items:baseline; gap:9px; min-width:0; }
+.topbar h1 { display:flex; align-items:center; gap:8px; font-size:15px; white-space:nowrap; }
+.topbar h1 .mark { display:inline-flex; align-items:center; justify-content:center; width:22px; height:22px; font-size:12px; font-weight:700; background:#30363d; border:1px solid #484f58; border-radius:6px; }
+.topbar .env { font-size:11px; color:var(--head-sub); white-space:nowrap; }
+.topbar .who { display:flex; align-items:center; gap:8px; flex-wrap:wrap; justify-content:flex-end; margin-left:auto; }
+.topbar .chip { display:inline-flex; align-items:center; gap:6px; padding:2px 9px; font-size:12px; color:var(--head-sub); background:rgba(255,255,255,.08); border:1px solid rgba(255,255,255,.12); border-radius:11px; }
+.topbar .chip b { color:#fff; font-variant-numeric:tabular-nums; }
+.dot { display:inline-block; width:8px; height:8px; border-radius:50%; background:#8b949e; transition:background .2s; }
+.dot.ok { background:#3fb950; animation:pulse 1.8s ease-out infinite; } .dot.err { background:#f85149; }
+@keyframes pulse { 0% { box-shadow:0 0 0 0 rgba(63,185,80,.55); } 100% { box-shadow:0 0 0 7px rgba(63,185,80,0); } }
+/* 6. 布局 + 208px 侧栏 */
+.layout { display:flex; align-items:stretch; min-height:calc(100vh - 54px); }
+.sidenav { flex:0 0 208px; width:208px; padding:12px 10px; background:#fff; border-right:1px solid var(--line); }
+.sidenav .nav-title { padding:4px 8px 8px; font-size:11px; letter-spacing:.5px; color:#8b949e; }
+.sidenav a.nav-item { display:flex; align-items:center; gap:8px; padding:8px 10px; margin-bottom:3px; color:#24292f; border-left:3px solid transparent; border-radius:5px; cursor:pointer; }
+.sidenav a.nav-item:hover { background:#f2f5f8; }
+.sidenav a.nav-item.active { font-weight:600; color:#0a4fb5; background:#eaf2ff; border-left-color:var(--primary); }
+.sidenav a.nav-item .ico { width:14px; font-size:11px; text-align:center; color:#8b949e; }
+.sidenav a.nav-item.active .ico { color:var(--primary); }
+.sidenav .nav-hint { margin-top:14px; padding:9px 10px; font-size:11.5px; line-height:1.7; color:var(--muted); background:#fafbfc; border:1px dashed #dfe4e9; border-radius:5px; }
+.content { flex:1 1 auto; min-width:0; padding:16px 18px 40px; }
+.page { display:none; } .page.active { display:block; }
+.page-head { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:12px; }
+.page-head h2 { font-size:15px; } .page-head .desc { font-size:12px; color:var(--muted); }
+/* 7. 统计卡 */
+.stat-grid { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:12px; margin-bottom:14px; }
+.stat { position:relative; overflow:hidden; padding:13px 14px; background:#fff; border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow); }
+.stat .k { font-size:12px; color:var(--muted); }
+.stat .v { font-size:24px; font-weight:600; line-height:1.4; letter-spacing:-.5px; font-variant-numeric:tabular-nums; }
+.stat .u { margin-left:4px; font-size:12px; font-weight:400; color:var(--muted); }
+.stat .ico { position:absolute; top:8px; right:10px; font-size:18px; color:#e6eaee; }
+.stat.blue .v { color:#0a4fb5; } .stat.green .v { color:var(--ok); } .stat.amber .v { color:var(--warn); } .stat.violet .v { color:var(--violet); } .stat.red .v { color:var(--danger); }
+/* 8. 表单 / 响应框 / 表格 */
+.form-row { display:flex; align-items:flex-end; gap:10px; flex-wrap:wrap; }
+.fld { display:flex; flex-direction:column; gap:4px; flex:0 0 170px; min-width:0; } .fld.grow { flex:1 1 260px; } .fld.narrow { flex:0 0 110px; }
+.fld > span { font-size:12px; color:#424a53; } .fld > span b { color:var(--primary); }
+.form-tip { margin-top:9px; font-size:11.5px; line-height:1.8; color:var(--muted); }
+pre.resp { margin:0; padding:12px; min-height:64px; max-height:360px; overflow:auto; font-family:Consolas,"Courier New",monospace; font-size:12.5px; line-height:1.7; color:#0a3069; background:#f6f8fa; border:1px solid var(--line-soft); border-radius:5px; white-space:pre-wrap; word-break:break-all; }
+pre.resp.tall { max-height:520px; }
+pre.resp.dark { color:#c9d1d9; background:#0d1117; border-color:#21262d; }
+.table-scroll { width:100%; overflow-x:auto; }
+table.grid { width:100%; border-collapse:collapse; font-size:12.5px; }
+table.grid th, table.grid td { padding:7px 10px; text-align:left; vertical-align:middle; border-bottom:1px solid var(--line-soft); white-space:nowrap; }
+table.grid th { font-weight:600; color:#57606a; background:#fafbfc; border-bottom:1px solid var(--line); }
+table.grid tbody tr:nth-child(even) { background:#fbfcfd; } table.grid tbody tr:hover { background:#f2f6fb; }
+table.grid tbody tr:last-child td { border-bottom:none; }
+table.grid td.wrap { min-width:180px; white-space:normal; word-break:break-all; }
+table.grid td.num { text-align:right; font-variant-numeric:tabular-nums; }
+table.grid td.empty { padding:26px 10px; text-align:center; color:var(--muted); }
+table.grid tr.row-bad td { background:#fff5f5; }
+/* 9. 结论条 / 说明条：本页每个视图末尾都放一条「所以呢」 */
+.conclusion { margin-top:12px; padding:10px 12px; font-size:12.5px; line-height:1.85; color:#663c00; background:var(--warn-soft); border:1px solid #f0df8a; border-left:4px solid #d4a72c; border-radius:5px; }
+.conclusion b { color:#7d4e00; }
+.lesson { padding:10px 12px; font-size:12.5px; line-height:1.85; color:#0a3069; background:#ddf4ff; border:1px solid #b6e3ff; border-left:4px solid #0969da; border-radius:5px; }
+.lesson b { color:#0a3069; }
+/* 10. 进度条（内存 / 线程占比） */
+.bar-row { display:flex; align-items:center; gap:10px; margin-bottom:9px; }
+.bar-k { flex:0 0 92px; font-size:12px; color:var(--muted); }
+.bar-track { flex:1 1 auto; height:14px; overflow:hidden; background:#eef1f4; border-radius:7px; box-shadow:inset 0 1px 2px rgba(27,31,36,.06); }
+.bar-fill { height:100%; width:0; background:var(--primary); border-radius:7px; transition:width .45s ease; }
+.bar-fill.warn { background:#d29922; } .bar-fill.danger { background:var(--danger); } .bar-fill.ok { background:var(--ok); }
+.bar-fill.violet { background:var(--violet); } .bar-fill.amber { background:var(--warn); }
+.bar-v { flex:0 0 150px; font-size:12px; text-align:right; font-variant-numeric:tabular-nums; }
+/* 11. span 树：靠缩进 + 左侧竖线表达父子关系，比画 SVG 更省事也更易读 */
+.tree { padding:4px 0; }
+.tree-node { position:relative; display:flex; align-items:center; gap:8px; padding:5px 8px; margin-bottom:2px; font-size:12.5px; border-radius:5px; }
+.tree-node:hover { background:#f6f8fa; }
+.tree-node .tname { font-family:Consolas,"Courier New",monospace; font-size:12.5px; color:#0a3069; }
+.tree-node .tmeta { font-size:11.5px; color:var(--muted); }
+.tree-node .tms { margin-left:auto; font-variant-numeric:tabular-nums; font-weight:600; }
+.tree-indent { flex:0 0 auto; white-space:pre; font-family:Consolas,"Courier New",monospace; color:#c3ccd5; }
+.tree-dur { flex:0 0 150px; height:8px; overflow:hidden; background:#eef1f4; border-radius:4px; }
+.tree-dur > i { display:block; height:100%; background:var(--primary); border-radius:4px; }
+.tree-dur.lv2 > i { background:#0969da; } .tree-dur.lv3 > i { background:var(--violet); }
+.tree-dur.lv4 > i { background:#bf8700; }
+/* 12. 三探针卡片：live / ready / full 并排，红绿徽标一眼分辨 */
+.probe-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px; margin-bottom:14px; }
+.probe-card { padding:13px 14px; background:#fff; border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow); border-top:3px solid #8b949e; }
+.probe-card.up { border-top-color:var(--ok); } .probe-card.down { border-top-color:var(--danger); background:#fffafa; }
+.probe-head { display:flex; align-items:center; gap:8px; margin-bottom:8px; }
+.probe-name { font-size:13px; font-weight:600; }
+.probe-sub { margin-bottom:9px; font-size:11.5px; color:var(--muted); }
+.badge { display:inline-flex; align-items:center; gap:5px; padding:1px 9px; font-size:11.5px; font-weight:600; border-radius:10px; background:#eaeef2; color:#57606a; }
+.badge.up { color:#116329; background:var(--ok-soft); } .badge.down { color:#a40e26; background:var(--danger-soft); } .badge.unknown { color:#7d4e00; background:var(--warn-soft); }
+.badge .bdot { width:7px; height:7px; border-radius:50%; background:currentColor; }
+.probe-kv { display:grid; grid-template-columns:1fr 1fr; gap:6px 10px; }
+.mini { padding:5px 8px; background:#fafbfc; border:1px solid var(--line-soft); border-radius:5px; }
+.mini .k { font-size:11px; color:var(--muted); } .mini .v { font-size:14px; font-weight:600; font-variant-numeric:tabular-nums; }
+.mini .v small { margin-left:2px; font-size:10.5px; font-weight:400; color:var(--muted); }
+/* 13. 部署视图：左侧文件列表 + 右侧全文 */
+.deploy-wrap { display:flex; gap:14px; align-items:flex-start; }
+.deploy-list { flex:0 0 300px; max-height:620px; overflow:auto; }
+.file-item { display:flex; align-items:center; gap:8px; padding:8px 10px; margin-bottom:4px; font-size:12.5px; background:#fff; border:1px solid var(--line); border-radius:5px; cursor:pointer; transition:border-color .12s,background .12s; }
+.file-item:hover { background:#f2f6fb; border-color:#b6d4fe; }
+.file-item.active { background:#eaf2ff; border-color:var(--primary); box-shadow:0 0 0 1px var(--primary) inset; }
+.file-item .fname { font-family:Consolas,"Courier New",monospace; font-size:12px; word-break:break-all; }
+.file-item .fmeta { margin-left:auto; font-size:11px; color:var(--muted); white-space:nowrap; }
+.file-item.missing { opacity:.6; border-style:dashed; }
+.deploy-view { flex:1 1 auto; min-width:0; }
+/* 14. 弹层（线程 dump） */
+.modal { position:fixed; inset:0; z-index:80; display:none; align-items:center; justify-content:center; padding:24px; background:rgba(27,31,36,.55); }
+.modal.show { display:flex; }
+.modal-box { display:flex; flex-direction:column; width:100%; max-width:1000px; max-height:88vh; background:#fff; border-radius:8px; box-shadow:0 18px 48px rgba(27,31,36,.4); overflow:hidden; }
+.modal-head { display:flex; align-items:center; gap:10px; padding:10px 14px; background:#fafbfc; border-bottom:1px solid var(--line); }
+.modal-head h3 { font-size:13px; }
+.modal-body { flex:1 1 auto; min-height:0; padding:12px; overflow:auto; }
+/* 15. toast / 空状态 */
+#toastRoot { position:fixed; top:14px; right:14px; z-index:90; display:flex; flex-direction:column; align-items:flex-end; gap:8px; pointer-events:none; }
+.toast { min-width:220px; max-width:380px; padding:9px 13px; font-size:12.5px; color:#fff; border-radius:6px; box-shadow:0 6px 18px rgba(27,31,36,.28); animation:slidein .18s ease-out; }
+.toast.ok { background:var(--ok); } .toast.err { background:var(--danger); } .toast.info { background:var(--head); }
+.toast.out { opacity:0; transform:translateX(12px); transition:all .22s ease-in; } .toast .t-ico { margin-right:6px; font-weight:700; }
+@keyframes slidein { from { opacity:0; transform:translateX(16px); } to { opacity:1; transform:none; } }
+.empty-box { padding:26px 12px; font-size:12.5px; color:var(--muted); text-align:center; }
+.empty-box .big { display:block; margin-bottom:6px; font-size:20px; color:#c3ccd5; }
+/* 16. 响应式：窄屏侧栏变顶部横向标签 */
+@media (max-width:900px) {
+  .topbar { flex-wrap:wrap; gap:8px; padding:9px 12px; } .topbar .who { width:100%; justify-content:flex-start; margin-left:0; }
+  .layout { flex-direction:column; min-height:0; }
+  .sidenav { display:flex; flex:0 0 auto; width:100%; gap:6px; padding:8px 10px; overflow-x:auto; border-right:none; border-bottom:1px solid var(--line); }
+  .sidenav .nav-title, .sidenav .nav-hint { display:none; }
+  .sidenav a.nav-item { margin-bottom:0; padding:6px 12px; white-space:nowrap; border-left:none; border-bottom:2px solid transparent; border-radius:5px 5px 0 0; }
+  .sidenav a.nav-item.active { border-left-color:transparent; border-bottom-color:var(--primary); }
+  .content { padding:12px 10px 32px; }
+  .stat-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .probe-grid { grid-template-columns:1fr; }
+  .deploy-wrap { flex-direction:column; } .deploy-list { flex:1 1 auto; width:100%; max-height:240px; }
+  .bar-v { flex-basis:110px; } .tree-dur { display:none; }
+}
+@media (max-width:560px) {
+  .stat-grid { grid-template-columns:1fr; } .fld, .fld.grow, .fld.narrow { flex:1 1 100%; }
+  .probe-kv { grid-template-columns:1fr; } .modal { padding:8px; }
+}
+</style>
+</head>
+<body>
+<!-- 顶栏：标题 + 服务标识 + 实时计数 + 在线圆点（每 3 秒刷新） -->
+<div class="topbar">
+  <div class="sys">
+    <h1><span class="mark">O</span>运维与可观测实验台</h1>
+    <span class="env" id="svcEnv">lab-ops · :8189 · 手写指标 / 手写链路 / 结构化日志</span>
+  </div>
+  <div class="who">
+    <span class="chip">指标 <b id="chipMetrics">—</b></span>
+    <span class="chip">span <b id="chipSpans">—</b></span>
+    <span class="chip">日志 <b id="chipLogs">—</b></span>
+    <span class="chip">uptime <b id="chipUptime">—</b></span>
+    <span class="chip"><i class="dot" id="statusDot"></i><span id="statusText">检测中…</span></span>
+  </div>
+</div>
+<div class="layout">
+  <!-- 左侧导航：6 个实验视图 -->
+  <nav class="sidenav" id="sideNav">
+    <div class="nav-title">实验视图</div>
+    <a class="nav-item active" data-view="metrics"><span class="ico">▤</span>指标 Metrics</a>
+    <a class="nav-item" data-view="trace"><span class="ico">⇄</span>链路 Tracing</a>
+    <a class="nav-item" data-view="log"><span class="ico">≡</span>日志 Logging</a>
+    <a class="nav-item" data-view="health"><span class="ico">♥</span>健康 Health</a>
+    <a class="nav-item" data-view="runtime"><span class="ico">⚙</span>运行时 JVM</a>
+    <a class="nav-item" data-view="deploy"><span class="ico">▣</span>部署 Deploy</a>
+    <div class="nav-hint">这个页面只做一件事：把 Prometheus 与 SkyWalking 替你做的事情拆开看——指标怎么算、traceId 怎么传、探针怎么判、线程 dump 怎么读。</div>
+  </nav>
+  <main class="content">
+    <!-- ============ 视图 1：指标 ============ -->
+    <section class="page active" id="page-metrics">
+      <div class="page-head">
+        <h2>指标 Metrics</h2><span class="desc">Counter / Gauge / Timer / Histogram 四种类型 · 每 3 秒自动刷新</span>
+        <span class="spacer"></span><span class="muted mono" id="metricsTime">尚未刷新</span>
+        <button type="button" class="sm" id="btnMetricsRefresh">刷新</button>
+      </div>
+      <div class="stat-grid">
+        <div class="stat blue"><div class="k">时间序列总数</div><div class="v" id="statAll">—</div><div class="ico">∑</div></div>
+        <div class="stat green"><div class="k">Counter 只增</div><div class="v" id="statCounters">—</div><div class="ico">↑</div></div>
+        <div class="stat violet"><div class="k">Gauge 快照</div><div class="v" id="statGauges">—</div><div class="ico">◎</div></div>
+        <div class="stat amber"><div class="k">Timer 分位</div><div class="v" id="statTimers">—</div><div class="ico">◷</div></div>
+        <div class="stat red"><div class="k">Histogram 分桶</div><div class="v" id="statHistograms">—</div><div class="ico">▥</div></div>
+      </div>
+      <div class="card">
+        <div class="body">
+          <div class="lesson">
+            <b>四种类型不是四种画法，是四种语义：</b>
+            Counter 只能加（重启会归零，所以查询要用 <span class="mono">rate()</span> 而不是直接读值）；
+            Gauge 是可上可下的瞬时快照（内存占用、队列长度）；
+            Histogram 在<b>服务端</b>把观测值累加到固定桶里（<span class="mono">_bucket{le="100"}</span>），
+            任意实例的桶可以直接相加，所以能跨副本聚合；
+            Summary 在<b>客户端</b>算好分位数（<span class="mono">{quantile="0.99"}</span>），
+            <b>两个实例的 P99 加不起来</b>——这就是「分位数要在服务端聚合」的全部理由。
+          </div>
+          <p class="form-tip">下表全部数据来自 <span class="mono">GET /ops/metrics</span>。标签 <span class="mono">path</span> 已经把
+            <span class="mono">/ops/deploy/scripts/abc</span> 这类路径规整成 <span class="mono">/ops/deploy/scripts/{id}</span>——
+            <b>高基数标签是 Prometheus 的头号杀手</b>：把 userId、traceId、完整 URL 当 label，序列数会瞬间从几百涨到几百万，内存和查询一起爆。</p>
+        </div>
+      </div>
+      <div class="card">
+        <h2>Counter <span class="pill" id="cntCounter">0 条</span><span class="spacer"></span><span class="muted">只增不减，查速率用 rate()</span></h2>
+        <div class="table-scroll">
+          <table class="grid">
+            <thead><tr><th>指标名</th><th>标签</th><th class="num">值</th><th>完整 key</th></tr></thead>
+            <tbody id="tbodyCounters"><tr><td class="empty" colspan="4">加载中…</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="card">
+        <h2>Gauge <span class="pill" id="cntGauge">0 条</span><span class="spacer"></span><span class="muted">瞬时快照，可上可下</span></h2>
+        <div class="table-scroll">
+          <table class="grid">
+            <thead><tr><th>指标名</th><th>标签</th><th class="num">值</th><th>完整 key</th></tr></thead>
+            <tbody id="tbodyGauges"><tr><td class="empty" colspan="4">加载中…</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="card">
+        <h2>Timer <span class="pill" id="cntTimer">0 条</span><span class="spacer"></span><span class="muted">最近 N 个样本上算分位数</span></h2>
+        <div class="table-scroll">
+          <table class="grid">
+            <thead><tr><th>指标名</th><th>标签</th><th class="num">count</th><th class="num">mean</th><th class="num">P50</th><th class="num">P90</th><th class="num">P99</th><th class="num">max</th><th>操作</th></tr></thead>
+            <tbody id="tbodyTimers"><tr><td class="empty" colspan="9">加载中…</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="card">
+        <h2>Histogram <span class="pill" id="cntHistogram">0 条</span><span class="spacer"></span>
+          <span class="muted">选一个看桶分布 = Prometheus 的 _bucket</span>
+          <select id="selHist" style="width:260px;margin-left:10px"></select>
+        </h2>
+        <div class="body">
+          <div class="table-scroll">
+            <table class="grid">
+              <thead><tr><th>指标名</th><th>标签</th><th class="num">count</th><th class="num">mean</th><th class="num">sum</th></tr></thead>
+              <tbody id="tbodyHistograms"><tr><td class="empty" colspan="5">加载中…</td></tr></tbody>
+            </table>
+          </div>
+          <div style="margin-top:12px">
+            <div class="table-scroll">
+              <table class="grid">
+                <thead><tr><th>le（上界 ms）</th><th class="num">本桶</th><th class="num">累计 ≤ le</th><th class="num">累计占比</th><th>含义</th></tr></thead>
+                <tbody id="tbodyBuckets"><tr><td class="empty" colspan="5">先选一个 Histogram</td></tr></tbody>
+              </table>
+            </div>
+            <p class="form-tip">累计列就是 Prometheus 里的 <span class="mono">http_request_duration_ms_bucket{le="100"}</span> 的值。
+              它<b>单调不减</b>，所以 <span class="mono">histogram_quantile(0.99, rate(..._bucket[5m]))</span> 能算出 P99——
+              注意这是<b>插值近似值</b>，桶越粗误差越大，而且是在服务端跨副本聚合之后算的，这才是它比 Summary 强的地方。
+              最后一档 <span class="mono">+Inf</span> 必须存在且等于 <span class="mono">_count</span>，否则 Prometheus 会判定格式非法。</p>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <h2>Prometheus 文本格式 <span class="pill" id="promPill">text/plain;version=0.0.4</span><span class="spacer"></span>
+          <span class="muted mono" id="promLen">—</span>
+          <button type="button" class="sm" id="btnPromCopy">复制全文</button>
+          <button type="button" class="sm" id="btnPromRefresh">重新抓取</button>
+        </h2>
+        <div class="body">
+          <pre class="resp dark tall" id="preProm">点「重新抓取」从 GET /ops/metrics/prometheus 读取。</pre>
+          <p class="form-tip">这段文本就是 Prometheus 抓取端真正拿到的东西：<span class="mono"># HELP</span> + <span class="mono"># TYPE</span> + 一行一个样本。
+            <b>它必须是裸文本</b>——如果这里被统一响应包成 JSON，抓取端会直接报 <span class="mono">expected float</span> 解析失败。
+            想让 Prometheus 真的来抓，在 prometheus.yml 里加：
+            <span class="mono">scrape_configs: [{job_name: lab-ops, static_configs: [{targets: ['127.0.0.1:8189']}], metrics_path: /ops/metrics/prometheus}]</span>。</p>
+        </div>
+      </div>
+    </section>
+    <!-- ============ 视图 2：链路 ============ -->
+    <section class="page" id="page-trace">
+      <div class="page-head">
+        <h2>链路 Tracing</h2><span class="desc">TraceId 是整条链路，SpanId 是其中一跳 · 跨线程会丢上下文</span>
+        <span class="spacer"></span><span class="muted mono" id="traceTime">尚未刷新</span>
+        <button type="button" class="sm" id="btnTraceRefresh">刷新</button>
+      </div>
+      <div class="card">
+        <h2>当前请求的上下文 <span class="pill">GET /ops/trace/current</span></h2>
+        <div class="body">
+          <div class="probe-kv" style="grid-template-columns:repeat(4,minmax(0,1fr))">
+            <div class="mini"><div class="k">traceId（32 hex）</div><div class="v mono" id="curTraceId" style="font-size:12px">—</div></div>
+            <div class="mini"><div class="k">spanId（16 hex）</div><div class="v mono" id="curSpanId" style="font-size:12px">—</div></div>
+            <div class="mini"><div class="k">parentSpanId</div><div class="v mono" id="curParentId" style="font-size:12px">—</div></div>
+            <div class="mini"><div class="k">线程</div><div class="v mono" id="curThread" style="font-size:12px">—</div></div>
+          </div>
+          <p class="form-tip" style="margin-top:10px">W3C Trace Context 的 <span class="mono">traceparent</span> 头把它压成一个字符串：
+            <b class="mono" id="curTraceparent">00-{traceId}-{spanId}-01</b>。
+            格式是 <span class="mono">版本-32位traceId-16位parentId-标志位</span>，<span class="mono">01</span> 表示已采样。
+            跨进程传递的本质就是「下一跳把这个 header 原样透传，并把自己的 spanId 写成 parentId」——没有魔法，只有 header 转发。
+            响应头里也回写了 <span class="mono">X-Trace-Id</span>，前端报障时截图就能拿到。</p>
+        </div>
+      </div>
+      <div class="card">
+        <h2>造一条调用链 <span class="pill" id="demoPill">未运行</span><span class="spacer"></span><span class="muted">POST /ops/trace/demo</span></h2>
+        <div class="body">
+          <div class="form-row">
+            <label class="fld narrow"><span>层数 depth（1–8）</span><input type="number" id="inpDepth" value="3" min="1" max="8" step="1"></label>
+            <button type="button" class="primary" id="btnTraceDemo">造一条 A→B→C</button>
+          </div>
+          <p class="form-tip">每层是一个嵌套 span：名字按 A→B→C 递增，<span class="mono">parentSpanId</span> 指向上层 <span class="mono">spanId</span>，
+            <b>span 树的全部信息就藏在这两个字段里</b>——SkyWalking 的拓扑图、火焰图都是从父子关系重建出来的。下面的缩进树就是按 depth 还原的。</p>
+          <div class="tree" id="traceTree"><div class="empty-box"><span class="big">⇄</span>点「造一条 A→B→C」</div></div>
+          <div class="conclusion" id="demoNote">跑完一次后，这里会解释 span 树是怎么串起来的。</div>
+        </div>
+      </div>
+      <div class="card">
+        <h2>跨线程对照实验 <span class="pill" id="asyncPill">未运行</span><span class="spacer"></span><span class="muted">POST /ops/trace/async</span></h2>
+        <div class="body">
+          <div class="form-row">
+            <button type="button" class="primary" id="btnTraceAsync">跑一次对照</button>
+          </div>
+          <p class="form-tip">同一个线程池、同样的任务，唯一变量是「有没有 <span class="mono">wrap()</span>」。
+            <b>ThreadLocal 不会自动跨线程</b>——<span class="mono">@Async</span>、线程池、<span class="mono">CompletableFuture</span>、定时任务，
+            全都拿不到父线程的 traceId。这不是 bug，是 ThreadLocal 的定义。</p>
+          <div class="table-scroll" style="margin-top:10px">
+            <table class="grid">
+              <thead><tr><th>组</th><th>子线程</th><th>读到的 traceId</th><th>读到的 spanId</th><th>结论</th></tr></thead>
+              <tbody id="tbodyAsync"><tr><td class="empty" colspan="5">点「跑一次对照」</td></tr></tbody>
+            </table>
+          </div>
+          <div class="lesson" id="asyncLesson" style="margin-top:12px">父线程的 traceId 会显示在这里，用来和子线程比对。</div>
+        </div>
+      </div>
+      <div class="card">
+        <h2>最近采集的 span <span class="pill" id="recentPill">0 条</span><span class="spacer"></span>
+          <span class="muted">GET /ops/trace/recent · 内存环形缓冲</span>
+        </h2>
+        <div class="table-scroll">
+          <table class="grid">
+            <thead><tr><th>#</th><th>span 名</th><th>traceId</th><th>spanId</th><th>parentSpanId</th><th class="num">耗时</th><th>来源</th></tr></thead>
+            <tbody id="tbodyRecent"><tr><td class="empty" colspan="7">加载中…</td></tr></tbody>
+          </table>
+        </div>
+        <div class="body">
+          <p class="form-tip">线上这一步是去 ES / ClickHouse 查，内存环形缓冲只是为了「看得见」。
+            真实链路系统还会做采样（默认 1%～10%）：<b>全采样在高峰期能把存储打爆</b>，所以 SkyWalking 默认有个
+            <span class="mono">samplePer3Secs</span> 限流。你看到的 trace 往往是采过样的，别用它统计「总请求数」——那个要去看指标。</p>
+        </div>
+      </div>
+    </section>
+    <!-- ============ 视图 3：日志 ============ -->
+    <section class="page" id="page-log">
+      <div class="page-head">
+        <h2>日志 Logging</h2><span class="desc">单行 JSON 结构化日志 · MDC 也是 ThreadLocal</span>
+        <span class="spacer"></span><span class="muted mono" id="logTime">尚未刷新</span>
+        <button type="button" class="sm" id="btnLogRefresh">刷新</button>
+      </div>
+      <div class="card">
+        <div class="body">
+          <div class="lesson">
+            <b>为什么生产要用 JSON 日志：</b>Filebeat / Loki / ES 能直接按字段解析，不用为每种日志写一条正则。
+            正则解析日志是运维事故的高发区——一旦开发改了个格式，采集规则就静默失效，等到出事才发现「日志有，但搜不到」。
+            <b>字段约定比格式更重要：</b><span class="mono">ts / level / traceId / spanId / logger / msg / kv</span>，
+            <span class="mono">msg</span> 放人类可读文本、<span class="mono">kv</span> 放可检索字段，两者不要重复（否则看板统计翻倍）。
+          </div>
+          <p class="form-tip"><b>级别怎么用：</b>ERROR = 需要人来处理（打出来就该有告警）；WARN = 可能有问题但系统能自愈；
+            INFO = 关键业务节点（一次下单一条，不要每个循环一条）；DEBUG = 只在排查时开（生产默认关掉，否则磁盘和 IO 先崩）。
+            <b>绝不能打的东西：</b>密码、token、身份证号、完整卡号、Cookie——日志是最容易被忽略的「数据外泄面」，
+            而它往往被同步到多个下游系统且保留 180 天。</p>
+        </div>
+      </div>
+      <div class="card">
+        <h2>打一条结构化日志 <span class="pill" id="logDemoPill">未运行</span><span class="spacer"></span><span class="muted">POST /ops/log/demo</span></h2>
+        <div class="body">
+          <div class="form-row">
+            <label class="fld"><span>级别</span>
+              <select id="selLevel">
+                <option value="info">INFO · 关键业务节点</option>
+                <option value="warn">WARN · 可能有问题</option>
+                <option value="error">ERROR · 需要人处理</option>
+                <option value="debug">DEBUG · 仅排查时开</option>
+              </select>
+            </label>
+            <label class="fld grow"><span>消息（msg 字段）</span><input type="text" id="inpMsg" value="演示一条结构化日志" placeholder="人类可读文本"></label>
+            <button type="button" class="primary" id="btnLogDemo">打一条</button>
+          </div>
+          <p class="form-tip">返回体里同时给了「结构化对象」和「真实落地的 JSON 字符串」——你会看到它确实<b>只有一行</b>。
+            这一行里 <span class="mono">traceId</span> 是从 <span class="mono">TraceContext</span> 自动拿的，
+            所以按 traceId 搜索能把「这条日志」和「那条链路」对上——<b>这就是日志与 APM 的唯一连接点</b>。</p>
+          <pre class="resp" id="preLogDemo" style="margin-top:10px">还没有打过日志。</pre>
+        </div>
+      </div>
+      <div class="card">
+        <h2>MDC 演示 <span class="pill" id="mdcPill">未运行</span><span class="spacer"></span><span class="muted">GET /ops/log/mdc</span></h2>
+        <div class="body">
+          <div class="form-row"><button type="button" class="primary" id="btnLogMdc">跑一次 MDC 对照</button></div>
+          <p class="form-tip">MDC（Mapped Diagnostic Context）是 SLF4J 提供的 <span class="mono">ThreadLocal&lt;Map&gt;</span>：
+            放进去之后，logback pattern 里写 <span class="mono">[%X{traceId}]</span> 就能让每条日志自动带上它，业务代码不用自己拼。
+            下面三行是同线程 / 跨线程 / 手动传播之后的读取结果。</p>
+          <div class="table-scroll" style="margin-top:10px">
+            <table class="grid">
+              <thead><tr><th>场景</th><th>线程</th><th>MDC.traceId</th><th>读到了吗</th></tr></thead>
+              <tbody id="tbodyMdc"><tr><td class="empty" colspan="4">点「跑一次 MDC 对照」</td></tr></tbody>
+            </table>
+          </div>
+          <div class="conclusion" id="mdcLesson">MDC 和 TraceContext 一样是 ThreadLocal，跨线程一样会丢，而且同样必须 remove。</div>
+        </div>
+      </div>
+      <div class="card">
+        <h2>最近 50 条结构化日志 <span class="pill" id="logCountPill">0 条</span><span class="spacer"></span>
+          <span class="muted">GET /ops/log/recent</span>
+        </h2>
+        <div class="table-scroll">
+          <table class="grid">
+            <thead><tr><th>时间</th><th>级别</th><th>traceId</th><th>线程</th><th class="wrap">消息</th><th class="wrap">kv</th></tr></thead>
+            <tbody id="tbodyLogs"><tr><td class="empty" colspan="6">加载中…</td></tr></tbody>
+          </table>
+        </div>
+        <div class="body">
+          <p class="form-tip">级别列有颜色：INFO 灰、WARN 黄、ERROR 红、DEBUG 蓝。真实系统里这一列会被做成看板的维度——
+            <b>「ERROR 条数的突增」比「任何单条 ERROR」都更有价值</b>，因为单条往往被忽略，突增才是故障信号。</p>
+        </div>
+      </div>
+    </section>
+    <!-- ============ 视图 4：健康 ============ -->
+    <section class="page" id="page-health">
+      <div class="page-head">
+        <h2>健康 Health</h2><span class="desc">liveness / readiness / 全量详情 · 每 3 秒自动刷新</span>
+        <span class="spacer"></span><span class="muted mono" id="healthTime">尚未刷新</span>
+        <button type="button" class="sm" id="btnHealthRefresh">刷新</button>
+      </div>
+      <div class="card">
+        <div class="body">
+          <div class="lesson">
+            <b>三种探针，三种问题，千万别搞混：</b>
+            <span class="mono">liveness</span> 问「进程还活着吗」——失败 K8s 会<b>重启</b>你；
+            <span class="mono">readiness</span> 问「能不能接流量」——失败只是<b>摘掉 Endpoints</b>，不重启；
+            <span class="mono">startup</span> 问「启动完了吗」——成功之前不跑另外两个，专治「慢启动应用被 liveness 反复杀」。
+            <b>最容易犯的错：把 Redis/Nacos 检查塞进 liveness。</b>依赖抖一下，13 个服务一起重启，故障被放大成雪崩。
+            正确做法就是本页的样子：Redis 挂了 readiness 变 DOWN（摘流量），liveness 依然 UP（不重启）。
+          </div>
+        </div>
+      </div>
+      <div class="probe-grid">
+        <div class="probe-card" id="cardLive">
+          <div class="probe-head"><span class="probe-name">liveness</span><span class="badge" id="hLiveBadge"><i class="bdot"></i>—</span></div>
+          <div class="probe-sub">GET /ops/health/live · 恒 200</div>
+          <div class="probe-kv">
+            <div class="mini"><div class="k">uptime</div><div class="v" id="hLiveUptime">—</div></div>
+            <div class="mini"><div class="k">线程</div><div class="v" id="hLiveThread" style="font-size:12px">—</div></div>
+          </div>
+          <p class="form-tip" id="hLiveNote" style="margin-top:8px">只证明「进程能响应请求」。</p>
+        </div>
+        <div class="probe-card" id="cardReady">
+          <div class="probe-head"><span class="probe-name">readiness</span><span class="badge" id="hReadyBadge"><i class="bdot"></i>—</span></div>
+          <div class="probe-sub">GET /ops/health/ready · 非 UP 时返回 503</div>
+          <div class="probe-kv">
+            <div class="mini"><div class="k">DOWN 数</div><div class="v" id="hReadyDown">—</div></div>
+            <div class="mini"><div class="k">探测耗时</div><div class="v" id="hReadyCost">—</div></div>
+          </div>
+          <p class="form-tip" id="hReadyNote" style="margin-top:8px">任一依赖 DOWN 即 DOWN。</p>
+        </div>
+        <div class="probe-card" id="cardFull">
+          <div class="probe-head"><span class="probe-name">full detail</span><span class="badge" id="hFullBadge"><i class="bdot"></i>—</span></div>
+          <div class="probe-sub">GET /ops/health · 给人看</div>
+          <div class="probe-kv">
+            <div class="mini"><div class="k">探针数</div><div class="v" id="hFullCount">—</div></div>
+            <div class="mini"><div class="k">UNKNOWN</div><div class="v" id="hFullUnknown">—</div></div>
+          </div>
+          <p class="form-tip" id="hFullNote" style="margin-top:8px">生产环境要对公网关掉详情。</p>
+        </div>
+      </div>
+      <div class="card">
+        <h2>探针明细 <span class="pill" id="indPill">0 个</span><span class="spacer"></span><span class="muted">Redis PING / Nacos 服务列表 / 磁盘可用空间</span></h2>
+        <div class="table-scroll">
+          <table class="grid">
+            <thead><tr><th>探针</th><th>状态</th><th class="num">耗时</th><th class="wrap">详情</th></tr></thead>
+            <tbody id="tbodyIndicators"><tr><td class="empty" colspan="4">加载中…</td></tr></tbody>
+          </table>
+        </div>
+        <div class="body">
+          <div class="conclusion" id="healthExplain">探针参数的两个硬规矩：<b>timeoutSeconds 必须小于 periodSeconds</b>（否则探测重叠，行为不可预测）；
+            <b>failureThreshold × periodSeconds 要大于最长 GC 停顿</b>（否则一次 Full GC 就被判死）。</div>
+        </div>
+      </div>
+    </section>
+    <!-- ============ 视图 5：运行时 ============ -->
+    <section class="page" id="page-runtime">
+      <div class="page-head">
+        <h2>运行时 JVM</h2><span class="desc">内存 / 线程 / CPU / 启动参数 · jstack 能做的 ThreadMXBean 也能做</span>
+        <span class="spacer"></span><span class="muted mono" id="rtTime">尚未刷新</span>
+        <button type="button" class="sm" id="btnRtRefresh">刷新</button>
+      </div>
+      <div class="card">
+        <h2>堆内存 <span class="pill" id="heapPill">—</span><span class="spacer"></span><span class="muted">GET /ops/runtime/memory</span></h2>
+        <div class="body">
+          <div class="bar-row"><span class="bar-k">heap used</span><div class="bar-track"><div class="bar-fill" id="barHeap"></div></div><span class="bar-v" id="valHeap">—</span></div>
+          <div class="bar-row"><span class="bar-k">non-heap</span><div class="bar-track"><div class="bar-fill violet" id="barNonHeap"></div></div><span class="bar-v" id="valNonHeap">—</span></div>
+          <div class="bar-row"><span class="bar-k">GC 时间占比</span><div class="bar-track"><div class="bar-fill amber" id="barGc"></div></div><span class="bar-v" id="valGc">—</span></div>
+          <p class="form-tip">GC 时间占比超过 <b>5%</b> 就该看 GC 日志了；超过 <b>20%</b> 基本可以判定「不是业务慢，是 GC 慢」。
+            排查顺序固定：先看是不是内存泄漏（老年代持续上涨、Full GC 后不回落），再看是不是堆太小（-Xmx 给少了），最后才调 GC 参数。
+            <b>先加内存再看代码，是运维最常见的误判。</b></p>
+          <div class="table-scroll" style="margin-top:10px">
+            <table class="grid">
+              <thead><tr><th>GC 收集器</th><th class="num">次数</th><th class="num">累计耗时</th><th class="num">平均停顿</th></tr></thead>
+              <tbody id="tbodyGc"><tr><td class="empty" colspan="4">加载中…</td></tr></tbody>
+            </table>
+          </div>
+          <div class="table-scroll" style="margin-top:10px">
+            <table class="grid">
+              <thead><tr><th>内存池</th><th>类型</th><th class="num">used</th><th class="num">committed</th><th class="num">max</th></tr></thead>
+              <tbody id="tbodyPools"><tr><td class="empty" colspan="5">加载中…</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <h2>线程 <span class="pill" id="thrPill">—</span><span class="spacer"></span>
+          <span class="muted">GET /ops/runtime/threads</span>
+          <button type="button" class="sm" id="btnThreadDump">生成线程 dump</button>
+        </h2>
+        <div class="body">
+          <div class="probe-kv" style="grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:12px">
+            <div class="mini"><div class="k">线程总数</div><div class="v" id="thrTotal">—</div></div>
+            <div class="mini"><div class="k">峰值</div><div class="v" id="thrPeak">—</div></div>
+            <div class="mini"><div class="k">守护线程</div><div class="v" id="thrDaemon">—</div></div>
+            <div class="mini"><div class="k">死锁</div><div class="v" id="thrDeadlock">—</div></div>
+          </div>
+          <div id="threadStates"><div class="empty-box"><span class="big">⚙</span>加载中…</div></div>
+          <p class="form-tip"><b>怎么看线程栈</b>：① 找 <span class="mono">RUNNABLE</span> 但多次 dump 都停在同一行的线程——那是真占 CPU 的；
+            ② 找大量 <span class="mono">BLOCKED</span> 且都卡在同一把锁——那是锁竞争；
+            ③ 找 <span class="mono">WAITING</span> 在哪个池上——能看出「卡在数据库连接池」还是「卡在 HTTP 调用」。
+            <b>死锁的四个必要条件</b>：互斥、持有并等待、不可抢占、循环等待——破坏任意一个就能避免，代码里最实用的是「固定加锁顺序」。</p>
+        </div>
+      </div>
+      <div class="card">
+        <h2>CPU 与启动参数 <span class="pill" id="bootPill">—</span><span class="spacer"></span><span class="muted">GET /ops/runtime</span></h2>
+        <div class="body">
+          <div class="probe-kv" style="grid-template-columns:repeat(4,minmax(0,1fr));margin-bottom:12px">
+            <div class="mini"><div class="k">可用核数</div><div class="v" id="cpuCores">—</div></div>
+            <div class="mini"><div class="k">系统负载（1min）</div><div class="v" id="cpuLoad">—</div></div>
+            <div class="mini"><div class="k">每核负载</div><div class="v" id="cpuPerCore">—</div></div>
+            <div class="mini"><div class="k">-Xmx 实际值</div><div class="v" id="bootXmx">—</div></div>
+          </div>
+          <div class="table-scroll">
+            <table class="grid">
+              <thead><tr><th>启动项</th><th class="wrap">值</th></tr></thead>
+              <tbody id="tbodyBoot"><tr><td class="empty" colspan="2">加载中…</td></tr></tbody>
+            </table>
+          </div>
+          <div class="conclusion" id="cpuVerdict">负载判读：loadPerCore &lt; 0.7 正常，0.7~1.0 接近饱和，&gt; 1.0 已经在排队。</div>
+        </div>
+      </div>
+    </section>
+    <!-- ============ 视图 6：部署 ============ -->
+    <section class="page" id="page-deploy">
+      <div class="page-head">
+        <h2>部署 Deploy</h2><span class="desc">deploy/ 目录下的真实脚本 · 点文件名看全文</span>
+        <span class="spacer"></span><span class="muted mono" id="depTime">尚未刷新</span>
+        <button type="button" class="sm" id="btnDeployRefresh">刷新</button>
+      </div>
+      <div class="card">
+        <div class="body">
+          <div class="lesson">
+            <b>为什么必须 kill -15 而不是 -9：</b><span class="mono">-15</span>（SIGTERM）给 JVM 机会跑
+            <span class="mono">@PreDestroy</span> 与优雅停机——把在途请求处理完、把连接池关掉、<b>向 Nacos 注销实例</b>；
+            <span class="mono">-9</span> 直接蒸发，Nacos 里留下「幽灵实例」，网关继续把流量路由过来，用户看到的就是 502，
+            最长要等一个心跳周期才被剔除。本工程 13 个服务，一次滚动发布如果全用 -9，等于自己制造一次故障。
+            <b>其次是 -Xmx：</b>16GB 机器上 13 个服务，256m 是上限（256m × 13 ≈ 3.3GB 堆，加上 Metaspace/线程栈/直接内存，
+            真实占用约 6~7GB），还要留 OS、MySQL、Redis、Nacos。<b>容器 memory limit 要给到 -Xmx 的 1.3~1.5 倍</b>，否则必被 OOMKilled。
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <h2>deploy/ 目录 <span class="pill" id="depPill">0 个</span><span class="spacer"></span>
+          <span class="muted mono" id="depDir">—</span>
+        </h2>
+        <div class="body">
+          <div class="deploy-wrap">
+            <div class="deploy-list" id="deployList"><div class="empty-box"><span class="big">▣</span>加载中…</div></div>
+            <div class="deploy-view">
+              <div class="form-row" style="margin-bottom:8px">
+                <span class="tag blue" id="depFileName">未选择</span>
+                <span class="muted mono" id="depFileMeta">—</span>
+              </div>
+              <pre class="resp tall" id="preDeployFile">点击左侧文件查看全文。只允许白名单里的文件名 —— 这是防目录穿越的最简单有效手段（不要试图用正则黑名单过滤 ../，永远漏）。</pre>
+            </div>
+          </div>
+          <div class="conclusion" id="depNote">这里列出来的，就是仓库里 <span class="mono">deploy/</span> 目录下的真实文件，不是字符串常量。</div>
+        </div>
+      </div>
+      <div class="card">
+        <h2>踩坑清单 <span class="pill">和 deploy/README.md 第七节对应</span></h2>
+        <div class="table-scroll">
+          <table class="grid">
+            <thead><tr><th>坑</th><th class="wrap">现象</th><th class="wrap">正确做法</th></tr></thead>
+            <tbody>
+              <tr><td class="nowrap">kill -9</td><td class="wrap">Nacos 留下幽灵实例，网关持续 502</td><td class="wrap">先 -15，等 30s，实在不退才 -9（并告警）</td></tr>
+              <tr><td class="nowrap">rm 日志</td><td class="wrap">df 100% 但 du 加起来很小，lsof 看到 deleted</td><td class="wrap">cp + <span class="mono">: &gt; file</span> 原地截断，绝不 rm</td></tr>
+              <tr><td class="nowrap">-Xmx=limit</td><td class="wrap">容器被 OOMKilled，连 heap dump 都没有</td><td class="wrap">memory limit = -Xmx × 1.3~1.5</td></tr>
+              <tr><td class="nowrap">容器 localhost</td><td class="wrap">本地能连 Redis，一进容器就 connection refused</td><td class="wrap">用 compose 服务名 + 环境变量覆盖</td></tr>
+              <tr><td class="nowrap">Nacos 端口</td><td class="wrap">控制台能开、服务能注册，但客户端 not connected</td><td class="wrap">8848 + <b>9848</b>（+9849）三个都映射</td></tr>
+              <tr><td class="nowrap">depends_on</td><td class="wrap">MySQL 还在初始化，业务已启动然后退出</td><td class="wrap">condition: service_healthy + start_period 给足</td></tr>
+              <tr><td class="nowrap">探针配反</td><td class="wrap">Redis 抖动导致全部实例被重启</td><td class="wrap">依赖只进 readiness，liveness 恒 UP</td></tr>
+              <tr><td class="nowrap">PID 1</td><td class="wrap">docker stop 等 10s 后 SIGKILL，优雅停机白配</td><td class="wrap">tini 做 1 号进程 + exec 形式 ENTRYPOINT</td></tr>
+              <tr><td class="nowrap">镜像 700MB</td><td class="wrap">每次发布推送几百 MB</td><td class="wrap">多阶段构建，运行镜像只 COPY 一个 jar</td></tr>
+              <tr><td class="nowrap">时区 UTC</td><td class="wrap">日志时间比北京时间差 8 小时</td><td class="wrap">ENV TZ=Asia/Shanghai + -Duser.timezone</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+</div>
+<!-- 线程 dump 弹层：内容可能上千行，必须放在可滚动的独立层里，不能撑爆页面 -->
+<div class="modal" id="dumpModal">
+  <div class="modal-box">
+    <div class="modal-head">
+      <h3>线程 dump</h3>
+      <span class="pill" id="dumpMeta">—</span>
+      <span class="spacer"></span>
+      <button type="button" class="sm" id="btnDumpCopy">复制</button>
+      <button type="button" class="sm" id="btnDumpClose">关闭</button>
+    </div>
+    <div class="modal-body"><pre class="resp dark tall" id="dumpPre" style="max-height:none">生成中…</pre></div>
+  </div>
+</div>
+<div id="toastRoot"></div>
+<noscript><div style="padding:16px;font-size:13px">这个页面需要启用 JavaScript 才能读取 lab-ops 的可观测数据。</div></noscript>
+<script>
+(function () {
+  'use strict';
+  // 0. 常量：所有接口都是同源相对路径，页面自身不发任何外部请求。
+  //    这样这个 html 无论被网关托管还是被 nginx 托管都能用。
+  var U = {
+    state: '/ops/state', metrics: '/ops/metrics', prom: '/ops/metrics/prometheus',
+    traceCur: '/ops/trace/current', traceDemo: '/ops/trace/demo',
+    traceAsync: '/ops/trace/async', traceRecent: '/ops/trace/recent',
+    logDemo: '/ops/log/demo', logRecent: '/ops/log/recent', logMdc: '/ops/log/mdc',
+    health: '/ops/health', live: '/ops/health/live', ready: '/ops/health/ready',
+    rt: '/ops/runtime', rtMem: '/ops/runtime/memory',
+    rtThreads: '/ops/runtime/threads', rtDump: '/ops/runtime/thread-dump',
+    deploy: '/ops/deploy/scripts'
+  };
+  var POLL_MS = 3000;      // 状态与健康的轮询周期，和任务书要求一致
+  var RECENT_SPANS = 20;   // 链路视图默认看最近 20 条
+  var RECENT_LOGS = 50;    // 日志视图默认看最近 50 条
+  var state = {
+    view: 'metrics', online: false, polling: false,
+    loaded: {}, histograms: [], histKey: '', promText: '',
+    deployFiles: [], deployLoaded: {}, modalTitle: '',
+    traceTree: []   // 当前展示的 span 列表，用于「查看整条链路」
+  };
+  // 1. DOM 与格式化工具
+  function $(id) { return document.getElementById(id); }
+  // 所有插入 innerHTML 的动态文本都必须走这里。响应内容、span 名、日志消息、
+  // 脚本全文全来自网络，这是本页面唯一的 XSS 防线。
+  function esc(v) {
+    return String(v === null || v === undefined ? '' : v).replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+  function pad2(n) { return (n < 10 ? '0' : '') + n; }
+  function fmtInt(v) { var n = Number(v); return isNaN(n) ? '0' : String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+  function fmtBytes(v) {
+    var n = Number(v);
+    if (isNaN(n) || n < 0) return '—';
+    if (n < 1024) return Math.round(n) + ' B';
+    if (n < 1048576) return (n / 1024).toFixed(1) + ' KB';
+    if (n < 1073741824) return (n / 1048576).toFixed(1) + ' MB';
+    return (n / 1073741824).toFixed(2) + ' GB';
+  }
+  function fmtMs(v) { var n = Number(v); return isNaN(n) ? '— ms' : (n < 10 ? n.toFixed(1) : fmtInt(Math.round(n))) + ' ms'; }
+  function fmtPct(v, dft) { var n = Number(v); if (isNaN(n)) return esc(dft || '—'); return (n * 100).toFixed(1) + '%'; }
+  function fmtDur(ms) {
+    var n = Number(ms);
+    if (isNaN(n) || n < 0) return '—';
+    var s = Math.floor(n / 1000);
+    if (s < 60) return s + 's';
+    if (s < 3600) return Math.floor(s / 60) + 'm' + pad2(s % 60) + 's';
+    if (s < 86400) return Math.floor(s / 3600) + 'h' + pad2(Math.floor(s % 3600 / 60)) + 'm';
+    return Math.floor(s / 86400) + 'd' + pad2(Math.floor(s % 86400 / 3600)) + 'h';
+  }
+  function fmtClock(d) { return pad2(d.getHours()) + ':' + pad2(d.getMinutes()) + ':' + pad2(d.getSeconds()); }
+  function numOr(v, dft) { var n = Number(v); return isNaN(n) ? dft : n; }
+  function emptyHtml(txt) { return '<div class="empty-box"><span class="big">◌</span>' + esc(txt) + '</div>'; }
+  function truncate(s, n) { s = String(s === null || s === undefined ? '' : s); return s.length <= n ? s : s.substring(0, n) + '…'; }
+  // 标签对象 {path:'/x',status:'200'} 渲染成 Prometheus 风格的 {path="/x",status="200"}
+  // 这是让人把「本页表格」和「Prometheus 里的序列」对上号的关键。
+  function labelStr(obj) {
+    if (!obj) return '{}';
+    var keys = [], k;
+    for (k in obj) { if (Object.prototype.hasOwnProperty.call(obj, k)) keys.push(k); }
+    if (!keys.length) return '{}';
+    keys.sort();
+    var parts = [];
+    for (var i = 0; i < keys.length; i++) {
+      parts.push(keys[i] + '="' + esc(obj[keys[i]]) + '"');
+    }
+    return '{' + parts.join(',') + '}';
+  }
+  // 2. toast
+  function toast(msg, kind) {
+    var type = kind || 'info';
+    var el = document.createElement('div');
+    el.className = 'toast ' + type;
+    el.innerHTML = '<span class="t-ico">' + (type === 'ok' ? '✔' : (type === 'err' ? '✕' : 'ℹ')) + '</span>' + esc(msg);
+    $('toastRoot').appendChild(el);
+    window.setTimeout(function () {
+      el.className = el.className + ' out';
+      window.setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 240);
+    }, 2600);
+  }
+  // 3. 请求封装
+  //    与 netty.html 同一套：统一信封 {code,msg,data}，显式区分四类失败。
+  function ApiError(kind, msg, code) { this.kind = kind; this.message = msg; this.code = code; this.api = true; }
+  function api(url, opt) {
+    return fetch(url, opt).then(function (res) {
+      return res.text().then(function (txt) {
+        var json = null;
+        try { json = txt ? JSON.parse(txt) : null; } catch (e) { json = null; }
+        if (!json) throw new ApiError('json', '响应不是合法 JSON（HTTP ' + res.status + '）', res.status);
+        if (!res.ok) throw new ApiError('http', json.msg || ('请求失败 HTTP ' + res.status), res.status);
+        if (json.code !== 200) throw new ApiError('code', json.msg || '接口返回非 200 业务码', json.code);
+        if (json.data === null || json.data === undefined) throw new ApiError('data', json.msg || '响应 data 为空', json.code);
+        return json.data;
+      });
+    }).catch(function (err) {
+      if (err && err.api) throw err;
+      throw new ApiError('net', '网络异常，无法请求 ' + url, 0);
+    });
+  }
+  function getJson(url) { return api(url, { method: 'GET', cache: 'no-store', headers: { 'Accept': 'application/json' } }); }
+  function postJson(url, body) {
+    var cfg = { method: 'POST', cache: 'no-store', headers: { 'Accept': 'application/json' } };
+    if (body !== undefined) { cfg.headers['Content-Type'] = 'application/json'; cfg.body = JSON.stringify(body); }
+    return api(url, cfg);
+  }
+  // ★ 少数接口刻意返回非 2xx（/ops/health/ready 在依赖挂了时返回 503），
+  //   这时候不能用 api()——它会把 503 当错误抛掉，而我们恰恰要看 503 里的内容。
+  //   status 码本身是探针语义的一部分，必须同时拿到。
+  function apiRaw(url) {
+    return fetch(url, { method: 'GET', cache: 'no-store', headers: { 'Accept': 'application/json' } })
+      .then(function (res) {
+        return res.text().then(function (txt) {
+          var json = null;
+          try { json = txt ? JSON.parse(txt) : null; } catch (e) { json = null; }
+          return { status: res.status, ok: res.ok, json: json, text: txt };
+        });
+      });
+  }
+  function toastErr(err, where) {
+    var prefix = where ? (where + '：') : '';
+    if (!err || !err.api) { toast(prefix + '未知错误', 'err'); return; }
+    if (err.kind === 'net') toast(prefix + '网络异常，lab-ops(:8189) 可能没启动', 'err');
+    else if (err.kind === 'data') toast(prefix + '响应 data 为空（' + err.message + '）', 'err');
+    else if (err.kind === 'code') toast(prefix + '业务码 ' + err.code + '：' + err.message, 'err');
+    else toast(prefix + err.message, 'err');
+  }
+  function setBusy(btn, on, label) {
+    if (!btn) return;
+    if (on) { btn.setAttribute('data-old-text', btn.textContent); btn.disabled = true; btn.textContent = label || '处理中…'; }
+    else {
+      var old = btn.getAttribute('data-old-text');
+      btn.disabled = false;
+      if (old) btn.textContent = old;
+      btn.removeAttribute('data-old-text');
+    }
+  }
+  // 复制到剪贴板：现代浏览器用 navigator.clipboard，file:// 或 http 下回退到
+  // 隐藏 textarea + execCommand。不写回退的复制按钮在非 https 环境里全是坏的。
+  function copyText(text, okMsg) {
+    function fallback() {
+      var ta = document.createElement('textarea');
+      ta.value = text;
+      ta.style.position = 'fixed'; ta.style.left = '-9999px';
+      document.body.appendChild(ta);
+      ta.select();
+      var ok = false;
+      try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+      document.body.removeChild(ta);
+      toast(ok ? (okMsg || '已复制') : '复制失败，请手动选中', ok ? 'ok' : 'err');
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () { toast(okMsg || '已复制', 'ok'); }, fallback);
+    } else { fallback(); }
+  }
+  // 4. 视图切换（懒加载：首次进入某视图才发它的请求）
+  var VIEW_ENTER = {
+    metrics: function () { loadMetrics(); },
+    trace: function () { loadTraceCurrent(); loadTraceRecent(); },
+    log: function () { loadLogs(); },
+    health: function () { loadHealth(); },
+    runtime: function () { loadRuntime(); },
+    deploy: function () { loadDeploy(); }
+  };
+  function goView(name) {
+    if (!VIEW_ENTER[name]) return;
+    state.view = name;
+    var navs = document.querySelectorAll('.sidenav .nav-item'), i;
+    for (i = 0; i < navs.length; i++) navs[i].className = navs[i].getAttribute('data-view') === name ? 'nav-item active' : 'nav-item';
+    var pages = document.querySelectorAll('.page');
+    for (i = 0; i < pages.length; i++) pages[i].className = pages[i].id === 'page-' + name ? 'page active' : 'page';
+    VIEW_ENTER[name]();
+    window.scrollTo(0, 0);
+  }
+  // 5. 顶栏 + 全局状态（每 3 秒）
+  function setOnline(on) {
+    state.online = on;
+    var dot = $('statusDot'), txt = $('statusText');
+    if (dot) dot.className = on ? 'dot ok' : 'dot err';
+    if (txt) txt.textContent = on ? 'lab-ops 在线' : 'lab-ops 离线';
+  }
+  function renderState(d) {
+    setOnline(true);
+    $('chipMetrics').textContent = fmtInt(d.metricsCount);
+    $('chipSpans').textContent = fmtInt(d.spansCollected);
+    $('chipLogs').textContent = fmtInt(d.logLines);
+    $('chipUptime').textContent = fmtDur(d.uptimeMs);
+    var env = $('svcEnv');
+    if (env) {
+      env.textContent = (d.service || 'lab-ops') + ' · :' + (d.port || 8189) + ' · 就绪 ' +
+        (d.readyStatus || 'UNKNOWN') + ' · 指标 ' + fmtInt(d.metricsCount) + ' 条';
+    }
+  }
+  function loadState() {
+    return getJson(U.state).then(function (d) {
+      renderState(d);
+      return d;
+    }, function (err) {
+      setOnline(false);
+      var txt = $('statusText');
+      if (txt) txt.textContent = 'lab-ops 离线';
+      return null;
+    });
+  }
+  // 6. 指标视图
+  function renderCounterRows(list, tbody, emptyText) {
+    if (!list || !list.length) { tbody.innerHTML = '<tr><td class="empty" colspan="4">' + esc(emptyText) + '</td></tr>'; return; }
+    var html = '', i, m;
+    for (i = 0; i < list.length; i++) {
+      m = list[i];
+      html += '<tr><td class="mono">' + esc(m.name) + '</td><td class="mono muted">' + labelStr(m.labels) +
+        '</td><td class="num">' + fmtInt(m.value) + '</td><td class="mono muted">' + esc(m.key) + '</td></tr>';
+    }
+    tbody.innerHTML = html;
+  }
+  function renderTimers(list) {
+    var tb = $('tbodyTimers');
+    $('cntTimer').textContent = (list ? list.length : 0) + ' 条';
+    if (!list || !list.length) { tb.innerHTML = '<tr><td class="empty" colspan="9">还没有 Timer。发几个请求就会自动出现 http_request_duration_ms。</td></tr>'; return; }
+    var html = '', i, t;
+    for (i = 0; i < list.length; i++) {
+      t = list[i];
+      html += '<tr><td class="mono">' + esc(t.name) + '</td><td class="mono muted">' + labelStr(t.labels) +
+        '</td><td class="num">' + fmtInt(t.count) + '</td><td class="num">' + fmtMs(t.meanMs) +
+        '</td><td class="num">' + fmtMs(t.p50Ms) + '</td><td class="num">' + fmtMs(t.p90Ms) +
+        '</td><td class="num">' + fmtMs(t.p99Ms) + '</td><td class="num">' + fmtMs(t.maxMs) +
+        '</td><td><button type="button" class="sm btn-timer" data-key="' + esc(t.key) + '">分位详情</button></td></tr>';
+    }
+    tb.innerHTML = html;
+  }
+  function renderHistograms(list) {
+    var tb = $('tbodyHistograms');
+    $('cntHistogram').textContent = (list ? list.length : 0) + ' 条';
+    state.histograms = list || [];
+    if (!list || !list.length) {
+      tb.innerHTML = '<tr><td class="empty" colspan="5">还没有 Histogram。</td></tr>';
+      $('tbodyBuckets').innerHTML = '<tr><td class="empty" colspan="5">还没有数据</td></tr>';
+      return;
+    }
+    var html = '', i, h;
+    for (i = 0; i < list.length; i++) {
+      h = list[i];
+      html += '<tr><td class="mono">' + esc(h.name) + '</td><td class="mono muted">' + labelStr(h.labels) +
+        '</td><td class="num">' + fmtInt(h.count) + '</td><td class="num">' + fmtMs(h.meanMs) +
+        '</td><td class="num">' + fmtMs(h.sumMs) + '</td></tr>';
+    }
+    tb.innerHTML = html;
+    // 下拉框：保留用户当前选择，没有就选第一个
+    var sel = $('selHist'), opts = '', found = false;
+    for (i = 0; i < list.length; i++) {
+      var k = list[i].key;
+      if (k === state.histKey) found = true;
+      opts += '<option value="' + esc(k) + '">' + esc(truncate(list[i].name + labelStr(list[i].labels), 46)) + '</option>';
+    }
+    if (!found) state.histKey = list[0].key;
+    sel.innerHTML = opts;
+    sel.value = state.histKey;
+    renderBuckets();
+  }
+  // 桶分布：这是整页最想让人看懂的表 —— 累计列就是 Prometheus 的 _bucket
+  function renderBuckets() {
+    var tb = $('tbodyBuckets'), list = state.histograms, i, h = null;
+    for (i = 0; i < list.length; i++) { if (list[i].key === state.histKey) { h = list[i]; break; } }
+    if (!h) { tb.innerHTML = '<tr><td class="empty" colspan="5">先选一个 Histogram</td></tr>'; return; }
+    var total = numOr(h.count, 0), html = '', j, b, pct, meaning;
+    for (j = 0; j < h.buckets.length; j++) {
+      b = h.buckets[j];
+      pct = total > 0 ? (b.cumulative / total) : 0;
+      meaning = b.le === '+Inf' ? '兜底桶，必须存在且等于 count' : (pct >= 0.99 ? 'P99 落在这里' : (pct >= 0.9 ? 'P90 落在 ≤ 这一档' : ''));
+      html += '<tr><td class="mono">' + esc(b.le) + '</td><td class="num">' + fmtInt(b.count) +
+        '</td><td class="num">' + fmtInt(b.cumulative) + '</td><td class="num">' + (pct * 100).toFixed(1) + '%' +
+        '</td><td class="muted">' + esc(meaning) + '</td></tr>';
+    }
+    tb.innerHTML = html;
+  }
+  function loadMetrics() {
+    var btn = $('btnMetricsRefresh');
+    setBusy(btn, true, '读取中…');
+    return getJson(U.metrics).then(function (d) {
+      var totals = d.totals || {};
+      $('statAll').textContent = fmtInt(totals.all) + ' 条';
+      $('statCounters').textContent = fmtInt(totals.counters) + ' 条';
+      $('statGauges').textContent = fmtInt(totals.gauges) + ' 条';
+      $('statTimers').textContent = fmtInt(totals.timers) + ' 条';
+      $('statHistograms').textContent = fmtInt(totals.histograms) + ' 条';
+      $('cntCounter').textContent = (d.counters ? d.counters.length : 0) + ' 条';
+      $('cntGauge').textContent = (d.gauges ? d.gauges.length : 0) + ' 条';
+      renderCounterRows(d.counters, $('tbodyCounters'), '还没有 Counter。访问任意 /ops 接口就会产生 http_requests_total。');
+      renderCounterRows(d.gauges, $('tbodyGauges'), '还没有 Gauge。访问一次 /ops/health 就会出现 health_status。');
+      renderTimers(d.timers);
+      renderHistograms(d.histograms);
+      $('metricsTime').textContent = '刷新于 ' + fmtClock(new Date()) + ' · scrapes=' + fmtInt((d.meta || {}).scrapes);
+      state.loaded.metrics = true;
+    }, function (err) {
+      toastErr(err, '指标');
+    }).then(function () { setBusy(btn, false); });
+  }
+  function loadProm() {
+    var btn = $('btnPromRefresh');
+    setBusy(btn, true, '抓取中…');
+    // ★ 这个接口返回裸文本，不能走 api()（它会 JSON.parse 失败）。
+    //   这正是「Prometheus 只认文本格式」在客户端的体现。
+    return fetch(U.prom, { method: 'GET', cache: 'no-store' })
+      .then(function (res) { return res.text(); })
+      .then(function (txt) {
+        state.promText = txt || '';
+        $('preProm').textContent = state.promText || '（空响应）';
+        $('promLen').textContent = state.promText.length + ' 字符 / ' + state.promText.split('\n').length + ' 行';
+        var lines = state.promText.split('\n'), series = 0, i;
+        for (i = 0; i < lines.length; i++) { if (lines[i] && lines[i].charAt(0) !== '#') series++; }
+        $('promPill').textContent = series + ' 个样本 · exposition 0.0.4';
+      }, function () {
+        $('preProm').textContent = '抓取失败：lab-ops(:8189) 可能没启动。';
+        toast('Prometheus 文本抓取失败', 'err');
+      }).then(function () { setBusy(btn, false); });
+  }
+  // 7. 链路视图
+  function loadTraceCurrent() {
+    return getJson(U.traceCur).then(function (d) {
+      $('curTraceId').textContent = d.traceId || '—';
+      $('curSpanId').textContent = d.spanId || '—';
+      $('curParentId').textContent = d.parentSpanId || '(根)';
+      $('curThread').textContent = d.thread || '—';
+      $('curTraceparent').textContent = d.traceparent || '00-{traceId}-{spanId}-01';
+      $('traceTime').textContent = '刷新于 ' + fmtClock(new Date());
+    }, function (err) { toastErr(err, '当前链路'); });
+  }
+  // span 树：只用缩进 + 左侧竖线表达父子关系。
+  // 之所以不画 SVG：层级最多 8 层，缩进已经足够，而且纯文本在窄屏也不会挂。
+  function renderTree(spans, traceId) {
+    var box = $('traceTree');
+    if (!spans || !spans.length) { box.innerHTML = emptyHtml('没有 span'); return; }
+    var maxDur = 0, i;
+    for (i = 0; i < spans.length; i++) { maxDur = Math.max(maxDur, numOr(spans[i].durationMs, 0)); }
+    var html = '', s, depth, pad, w, lvl;
+    for (i = 0; i < spans.length; i++) {
+      s = spans[i];
+      depth = Math.max(1, numOr(s.depth, 1));
+      pad = '';
+      for (var k = 1; k < depth; k++) { pad += '│  '; }
+      lvl = Math.min(depth, 4);
+      w = maxDur > 0 ? Math.max(2, Math.round(numOr(s.durationMs, 0) / maxDur * 100)) : 0;
+      html += '<div class="tree-node">' +
+        '<span class="tree-indent">' + esc(pad) + (depth > 1 ? '├─ ' : '') + '</span>' +
+        '<span class="tname">' + esc(s.name || '(unnamed)') + '</span>' +
+        '<span class="tag gray">L' + depth + '</span>' +
+        '<span class="tmeta mono">span=' + esc(truncate(s.spanId, 8)) + ' parent=' + esc(truncate(s.parentSpanId || '-', 8)) + '</span>' +
+        '<span class="tree-dur lv' + lvl + '"><i style="width:' + w + '%"></i></span>' +
+        '<span class="tms">' + fmtMs(s.durationMs) + '</span>' +
+        '</div>';
+    }
+    box.innerHTML = html;
+    state.traceTree = spans;
+  }
+  function runTraceDemo() {
+    var btn = $('btnTraceDemo');
+    var depth = numOr($('inpDepth').value, 3);
+    depth = Math.max(1, Math.min(8, Math.round(depth)));
+    $('inpDepth').value = depth;
+    setBusy(btn, true, '生成中…');
+    $('demoPill').textContent = '运行中';
+    return postJson(U.traceDemo + '?depth=' + depth).then(function (d) {
+      renderTree(d.spans, d.traceId);
+      $('demoPill').textContent = d.spanCount + ' 个 span';
+      $('demoNote').innerHTML = '<b>结论：</b>' + esc(d.note) +
+        '。本链 traceId=<span class="mono">' + esc(d.traceId) + '</span>，共 ' + fmtInt(d.spanCount) +
+        ' 个 span，总耗时约 ' + fmtMs(maxDur(d.spans)) +
+        '。注意每层的 <span class="mono">parentSpanId</span> 恰好等于上一层的 <span class="mono">spanId</span> —— ' +
+        '整棵树没有额外存任何结构，只靠这两个字段就能重建。';
+      toast('已生成 ' + d.spanCount + ' 个 span', 'ok');
+    }, function (err) {
+      $('demoPill').textContent = '失败';
+      toastErr(err, '造链路');
+    }).then(function () { setBusy(btn, false); });
+  }
+  function maxDur(spans) {
+    var m = 0, i;
+    for (i = 0; i < (spans || []).length; i++) { m = Math.max(m, numOr(spans[i].durationMs, 0)); }
+    return m;
+  }
+  function runTraceAsync() {
+    var btn = $('btnTraceAsync');
+    setBusy(btn, true, '对照中…');
+    $('asyncPill').textContent = '运行中';
+    return postJson(U.traceAsync).then(function (d) {
+      var p = d.parent || {}, wo = d.withoutPropagation || {}, wi = d.withPropagation || {};
+      var lostNo = !p.traceId || wo.traceId !== p.traceId;
+      var okYes = p.traceId && wi.traceId === p.traceId;
+      var html = '';
+      html += '<tr class="' + (lostNo ? 'row-bad' : '') + '"><td>不传上下文</td><td class="mono">' + esc(wo.threadName || '-') +
+        '</td><td class="mono">' + esc(wo.traceId || '-') + '</td><td class="mono">' + esc(wo.spanId || '-') +
+        '</td><td>' + (lostNo ? '<span class="tag red">断链</span> 子线程 ThreadLocal 是空的' : '<span class="tag amber">未复现</span> 再多按几次') + '</td></tr>';
+      html += '<tr><td>wrap() 传递</td><td class="mono">' + esc(wi.threadName || '-') +
+        '</td><td class="mono">' + esc(wi.traceId || '-') + '</td><td class="mono">' + esc(wi.spanId || '-') +
+        '</td><td>' + (okYes ? '<span class="tag green">接上了</span> 与父线程同一个 traceId' : '<span class="tag amber">待观察</span>') + '</td></tr>';
+      $('tbodyAsync').innerHTML = html;
+      $('asyncPill').textContent = okYes && lostNo ? '对照成功' : '已运行';
+      $('asyncLesson').innerHTML = '<b>父线程</b> traceId=<span class="mono">' + esc(p.traceId || '-') +
+        '</span> spanId=<span class="mono">' + esc(p.spanId || '-') + '</span>（线程 <span class="mono">' +
+        esc(p.threadName || '-') + '</span>）<br><b>教训：</b>' + esc(d.lesson || '') +
+        '<br><b>本次观察：</b>' + esc(d.note || '');
+      toast('跨线程对照完成', 'ok');
+    }, function (err) {
+      $('asyncPill').textContent = '失败';
+      toastErr(err, '跨线程对照');
+    }).then(function () { setBusy(btn, false); });
+  }
+  function loadTraceRecent() {
+    return getJson(U.traceRecent + '?limit=' + RECENT_SPANS).then(function (d) {
+      var spans = d.spans || [];
+      $('recentPill').textContent = spans.length + ' / ' + fmtInt(d.size) + ' 条（容量 ' + fmtInt(d.capacity) + '）';
+      var tb = $('tbodyRecent');
+      if (!spans.length) { tb.innerHTML = '<tr><td class="empty" colspan="7">还没有采集到 span。随便访问一个 /ops 接口就会产生入口 span。</td></tr>'; return; }
+      var html = '', i, s, src;
+      for (i = 0; i < spans.length; i++) {
+        s = spans[i];
+        src = (s.name && String(s.name).indexOf('http') === 0) || (s.tags && s.tags['http.method']) ? 'HTTP 入口' : '业务 span';
+        html += '<tr><td class="num muted">' + fmtInt(s.seq) + '</td><td class="mono">' + esc(s.name) +
+          '</td><td class="mono">' + esc(truncate(s.traceId, 16)) + '</td><td class="mono">' + esc(truncate(s.spanId, 10)) +
+          '</td><td class="mono muted">' + esc(truncate(s.parentSpanId || '-', 10)) +
+          '</td><td class="num">' + fmtMs(s.durationMs) + '</td><td><span class="tag ' + (src === 'HTTP 入口' ? 'blue' : 'gray') + '">' + esc(src) + '</span></td></tr>';
+      }
+      tb.innerHTML = html;
+    }, function (err) { toastErr(err, '最近 span'); });
+  }
+  // 8. 日志视图
+  function levelTag(lv) {
+    var v = String(lv || '').toUpperCase(), cls = 'gray';
+    if (v === 'ERROR') cls = 'red';
+    else if (v === 'WARN') cls = 'amber';
+    else if (v === 'DEBUG') cls = 'blue';
+    return '<span class="tag ' + cls + '">' + esc(v || '-') + '</span>';
+  }
+  function doLogDemo() {
+    var btn = $('btnLogDemo');
+    var level = $('selLevel').value;
+    var msg = $('inpMsg').value || '演示一条结构化日志';
+    setBusy(btn, true, '写入中…');
+    return postJson(U.logDemo + '?level=' + encodeURIComponent(level) + '&message=' + encodeURIComponent(msg))
+      .then(function (d) {
+        $('logDemoPill').textContent = String(d.level || level).toUpperCase();
+        // ★ 这里用 textContent 而不是 innerHTML：日志原文里可能有 <script>，
+        //   拼进 innerHTML 就是一个现成的 XSS。展示"原文"的地方一律 textContent。
+        $('preLogDemo').textContent = String(d.raw || '') + '\n\n// 同上，格式化后：\n' + JSON.stringify(d.line, null, 2);
+        toast('已写入一条 ' + String(d.level).toUpperCase() + ' 日志', 'ok');
+        loadLogs();
+      }, function (err) { toastErr(err, '打日志'); })
+      .then(function () { setBusy(btn, false); });
+  }
+  function runMdc() {
+    var btn = $('btnLogMdc');
+    setBusy(btn, true, '对照中…');
+    $('mdcPill').textContent = '运行中';
+    return getJson(U.logMdc).then(function (d) {
+      var same = d.sameThread || {}, cross = d.crossThread || {}, prop = d.propagated || {};
+      var html = '';
+      html += '<tr><td>同线程（当前）</td><td class="mono">' + esc(same.threadName || 'http-nio') + '</td><td class="mono">' +
+        esc(same.traceId || '-') + '</td><td>' + (same.hasMdc ? '<span class="tag green">读到了</span>' : '<span class="tag gray">空</span>') + '</td></tr>';
+      html += '<tr class="' + (cross.hasMdc ? '' : 'row-bad') + '"><td>跨线程（不传播）</td><td class="mono">' + esc(cross.threadName || '-') +
+        '</td><td class="mono">' + esc(cross.traceId || '-') + '</td><td>' +
+        (cross.hasMdc ? '<span class="tag amber">意外读到</span>' : '<span class="tag red">丢了</span> ThreadLocal 不跨线程') + '</td></tr>';
+      html += '<tr><td>跨线程（手动传播）</td><td class="mono">' + esc(prop.threadName || '-') + '</td><td class="mono">' +
+        esc(prop.traceId || '-') + '</td><td>' + (prop.hasMdc ? '<span class="tag green">接上了</span>' : '<span class="tag gray">空</span>') + '</td></tr>';
+      $('tbodyMdc').innerHTML = html;
+      $('mdcPill').textContent = '已运行';
+      $('mdcLesson').innerHTML = '<b>教训：</b>' + esc(d.lesson || '') +
+        '<br><b>logback pattern 应该这么写：</b><span class="mono">' + esc(d.patternExample || '') + '</span>' +
+        '<br><b>安全提醒：</b>' + esc(d.warning || '');
+      toast('MDC 对照完成', 'ok');
+    }, function (err) {
+      $('mdcPill').textContent = '失败';
+      toastErr(err, 'MDC');
+    }).then(function () { setBusy(btn, false); });
+  }
+  function loadLogs() {
+    return getJson(U.logRecent + '?limit=' + RECENT_LOGS).then(function (d) {
+      var lines = d.lines || [];
+      $('logCountPill').textContent = lines.length + ' / ' + fmtInt(d.size) + ' 条（容量 ' + fmtInt(d.capacity) + '）';
+      $('logTime').textContent = '刷新于 ' + fmtClock(new Date());
+      var tb = $('tbodyLogs');
+      if (!lines.length) { tb.innerHTML = '<tr><td class="empty" colspan="6">还没有日志。点上面的「打一条」。</td></tr>'; return; }
+      var html = '', i, m, kv;
+      for (i = 0; i < lines.length; i++) {
+        m = lines[i];
+        kv = '';
+        if (m.kv) {
+          var keys = [], k;
+          for (k in m.kv) { if (Object.prototype.hasOwnProperty.call(m.kv, k)) keys.push(k); }
+          for (var j = 0; j < keys.length; j++) { kv += keys[j] + '=' + String(m.kv[keys[j]]) + (j < keys.length - 1 ? ', ' : ''); }
+        }
+        html += '<tr><td class="mono nowrap">' + esc(truncate(String(m.ts || ''), 23)) + '</td><td>' + levelTag(m.level) +
+          '</td><td class="mono">' + esc(truncate(m.traceId || '-', 12)) + '</td><td class="mono muted">' + esc(truncate(m.thread || '-', 24)) +
+          '</td><td class="wrap">' + esc(m.msg || '') + '</td><td class="wrap mono muted">' + esc(kv || '—') + '</td></tr>';
+      }
+      tb.innerHTML = html;
+    }, function (err) { toastErr(err, '日志列表'); });
+  }
+  // 9. 健康视图
+  function badge(el, status) {
+    var s = String(status || 'UNKNOWN').toUpperCase();
+    var cls = s === 'UP' ? 'up' : (s === 'DOWN' ? 'down' : 'unknown');
+    el.className = 'badge ' + cls;
+    el.innerHTML = '<i class="bdot"></i>' + esc(s);
+  }
+  function cardCls(el, status) {
+    var s = String(status || 'UNKNOWN').toUpperCase();
+    el.className = 'probe-card ' + (s === 'UP' ? 'up' : (s === 'DOWN' ? 'down' : ''));
+  }
+  function loadHealth() {
+    var btn = $('btnHealthRefresh');
+    setBusy(btn, true, '探测中…');
+    var jobs = [];
+    // 三个探针并行发，避免一个慢的拖住另外两个
+    jobs.push(getJson(U.live).then(function (d) {
+      cardCls($('cardLive'), d.status);
+      badge($('hLiveBadge'), d.status);
+      $('hLiveUptime').textContent = fmtDur(d.uptimeMs);
+      $('hLiveThread').textContent = truncate(d.threadName || '-', 18);
+      $('hLiveNote').textContent = d.reason || '本接口能被响应，就证明进程还活着。';
+      return d.status;
+    }, function () { badge($('hLiveBadge'), 'DOWN'); cardCls($('cardLive'), 'DOWN'); return 'DOWN'; }));
+    // readiness 依赖挂了会返回 503，所以必须用 apiRaw 拿状态码 + body
+    jobs.push(apiRaw(U.ready).then(function (r) {
+      var d = (r.json && r.json.data) ? r.json.data : {};
+      var st = d.status || (r.ok ? 'UP' : 'DOWN');
+      cardCls($('cardReady'), st);
+      badge($('hReadyBadge'), st);
+      $('hReadyDown').textContent = fmtInt(d.downCount);
+      $('hReadyCost').textContent = fmtMs(d.costMs);
+      $('hReadyNote').innerHTML = 'HTTP <b>' + r.status + '</b> · ' +
+        (r.status === 503 ? 'K8s 会把本实例摘出 Endpoints（不重启）' : '依赖都健康，可以接流量');
+      return st;
+    }, function () { badge($('hReadyBadge'), 'UNKNOWN'); cardCls($('cardReady'), 'UNKNOWN'); return 'UNKNOWN'; }));
+    jobs.push(getJson(U.health).then(function (d) {
+      cardCls($('cardFull'), d.status);
+      badge($('hFullBadge'), d.status);
+      var inds = d.indicators || [];
+      $('hFullCount').textContent = inds.length + ' 个';
+      $('hFullUnknown').textContent = fmtInt(d.unknownCount);
+      $('hFullNote').textContent = '整体 status=' + (d.status || '?') + '，costMs=' + fmtMs(d.costMs);
+      $('indPill').textContent = inds.length + ' 个';
+      var html = '', i, it, det;
+      for (i = 0; i < inds.length; i++) {
+        it = inds[i];
+        det = it.details ? JSON.stringify(it.details) : '—';
+        html += '<tr class="' + (String(it.status).toUpperCase() === 'DOWN' ? 'row-bad' : '') + '">' +
+          '<td class="mono">' + esc(it.name) + '</td><td>' + badge2(it.status) +
+          '</td><td class="num">' + fmtMs(it.costMs) + '</td><td class="wrap mono muted" style="max-width:640px">' +
+          esc(truncate(det, 320)) + '</td></tr>';
+      }
+      $('tbodyIndicators').innerHTML = html || '<tr><td class="empty" colspan="4">没有探针</td></tr>';
+      $('healthExplain').innerHTML = '<b>当前判读：</b>' + esc(d.explain || '') +
+        '<br><b>两个硬规矩：</b>timeoutSeconds 必须小于 periodSeconds（否则探测重叠）；' +
+        'failureThreshold × periodSeconds 要大于最长 GC 停顿（否则一次 Full GC 就被判死）。';
+      $('healthTime').textContent = '探测于 ' + fmtClock(new Date());
+      return d.status;
+    }, function () { badge($('hFullBadge'), 'UNKNOWN'); cardCls($('cardFull'), 'UNKNOWN'); return 'UNKNOWN'; }));
+    return Promise.all(jobs).then(function () {
+      setBusy(btn, false);
+    });
+  }
+  function badge2(status) {
+    var s = String(status || 'UNKNOWN').toUpperCase();
+    var cls = s === 'UP' ? 'up' : (s === 'DOWN' ? 'down' : 'unknown');
+    return '<span class="badge ' + cls + '"><i class="bdot"></i>' + esc(s) + '</span>';
+  }
+  // 10. 运行时视图
+  function bar(id, ratio, text) {
+    var el = $(id), v = Number(ratio);
+    if (!el) return;
+    if (isNaN(v) || v < 0) v = 0;
+    if (v > 1) v = 1;
+    el.style.width = (v * 100).toFixed(1) + '%';
+    el.className = 'bar-fill' + (v >= 0.9 ? ' danger' : (v >= 0.75 ? ' warn' : ''));
+    if (text !== undefined) el.setAttribute('data-v', text);
+  }
+  function loadRuntime() {
+    var btn = $('btnRtRefresh');
+    setBusy(btn, true, '读取中…');
+    var jobs = [];
+    jobs.push(getJson(U.rtMem).then(function (d) {
+      var heap = d.heap || {}, nh = d.nonHeap || {}, gc = d.gc || {};
+      var maxB = numOr(heap.maxBytes, 0), usedB = numOr(heap.usedBytes, 0);
+      // 用率分母优先用 max（= -Xmx），max 为 -1/-1 时退回 committed
+      var denom = maxB > 0 ? maxB : numOr(heap.committedBytes, 1);
+      var ratio = denom > 0 ? usedB / denom : 0;
+      bar('barHeap', ratio);
+      $('valHeap').textContent = fmtBytes(usedB) + ' / ' + fmtBytes(denom) + ' (' + (ratio * 100).toFixed(1) + '%)';
+      $('heapPill').textContent = '使用率 ' + (ratio * 100).toFixed(1) + '%';
+      var nhDenom = numOr(nh.maxBytes, 0) > 0 ? numOr(nh.maxBytes, 0) : Math.max(numOr(nh.committedBytes, 1), 1);
+      var nhRatio = Math.min(1, numOr(nh.usedBytes, 0) / nhDenom);
+      bar('barNonHeap', nhRatio);
+      $('valNonHeap').textContent = fmtBytes(nh.usedBytes) + ' / ' + fmtBytes(nhDenom) + ' (' + (nhRatio * 100).toFixed(1) + '%)';
+      var gcRatio = numOr(gc.gcTimeRatio, 0);
+      bar('barGc', Math.min(1, gcRatio));
+      $('valGc').textContent = (gcRatio * 100).toFixed(2) + '% · 累计 ' + fmtMs(gc.totalTimeMs);
+      var gcs = gc.collectors || [], html = '', i, g;
+      for (i = 0; i < gcs.length; i++) {
+        g = gcs[i];
+        html += '<tr><td class="mono">' + esc(g.name) + '</td><td class="num">' + fmtInt(g.count) +
+          '</td><td class="num">' + fmtMs(g.timeMs) + '</td><td class="num">' + fmtMs(g.avgPauseMs) + '</td></tr>';
+      }
+      $('tbodyGc').innerHTML = html || '<tr><td class="empty" colspan="4">无 GC 数据</td></tr>';
+      var pools = d.memoryPools || [], ph = '';
+      for (i = 0; i < pools.length; i++) {
+        var p = pools[i];
+        ph += '<tr><td class="mono">' + esc(p.name) + '</td><td><span class="tag ' + (p.type === 'HEAP' ? 'blue' : 'violet') + '">' +
+          esc(p.type) + '</span></td><td class="num">' + fmtBytes(p.usedBytes) + '</td><td class="num">' +
+          fmtBytes(p.committedBytes) + '</td><td class="num">' + fmtBytes(p.maxBytes) + '</td></tr>';
+      }
+      $('tbodyPools').innerHTML = ph || '<tr><td class="empty" colspan="5">无内存池数据</td></tr>';
+    }, function (err) { toastErr(err, '内存'); }));
+    jobs.push(getJson(U.rtThreads).then(function (d) {
+      $('thrTotal').textContent = fmtInt(d.threadCount);
+      $('thrPeak').textContent = fmtInt(d.peakThreadCount);
+      $('thrDaemon').textContent = fmtInt(d.daemonThreadCount);
+      var dc = numOr(d.deadlockedCount, 0);
+      $('thrDeadlock').innerHTML = dc > 0 ? '<span style="color:var(--danger)">' + dc + '</span>' : '0';
+      $('thrPill').textContent = fmtInt(d.threadCount) + ' 线程 / 累计启动 ' + fmtInt(d.totalStartedThreadCount);
+      // 线程状态用横条：条长 = 该状态占全线程比例。比饼图更省事，也更适合窄屏。
+      var byState = d.byState || {}, total = numOr(d.threadCount, 1), keys = [], k;
+      for (k in byState) { if (Object.prototype.hasOwnProperty.call(byState, k)) keys.push(k); }
+      var order = { 'RUNNABLE': 0, 'BLOCKED': 1, 'WAITING': 2, 'TIMED_WAITING': 3, 'NEW': 4, 'TERMINATED': 5 };
+      keys.sort(function (a, b) { return numOr(order[a], 9) - numOr(order[b], 9); });
+      var html = '', i, n, r, cls;
+      for (i = 0; i < keys.length; i++) {
+        n = numOr(byState[keys[i]], 0);
+        r = total > 0 ? n / total : 0;
+        cls = keys[i] === 'BLOCKED' ? 'danger' : (keys[i] === 'RUNNABLE' ? 'ok' : (keys[i] === 'WAITING' ? 'amber' : ''));
+        html += '<div class="bar-row"><span class="bar-k">' + esc(keys[i]) + '</span>' +
+          '<div class="bar-track"><div class="bar-fill ' + cls + '" style="width:' + Math.max(1, r * 100).toFixed(1) + '%"></div></div>' +
+          '<span class="bar-v">' + fmtInt(n) + ' 条 · ' + (r * 100).toFixed(1) + '%</span></div>';
+      }
+      if (dc > 0 && d.deadlocks && d.deadlocks.length) {
+        html += '<div class="conclusion" style="margin-top:10px"><b>发现死锁！</b> ' +
+          esc(JSON.stringify(d.deadlocks).substring(0, 400)) + '<br>四个必要条件：互斥、持有并等待、不可抢占、循环等待。' +
+          '代码里最实用的规避方式是「固定加锁顺序」。</div>';
+      }
+      $('threadStates').innerHTML = html || emptyHtml('无状态数据');
+    }, function (err) { toastErr(err, '线程'); }));
+    jobs.push(getJson(U.rt).then(function (d) {
+      var cpu = d.cpu || {}, boot = d.bootArgs || {};
+      $('cpuCores').textContent = fmtInt(cpu.availableProcessors);
+      var load = numOr(cpu.systemLoadAverage, -1);
+      $('cpuLoad').textContent = load < 0 ? 'N/A' : load.toFixed(2);
+      $('cpuPerCore').textContent = load < 0 ? 'N/A' : String(numOr(cpu.loadPerCore, 0).toFixed(2));
+      $('bootXmx').textContent = numOr(boot.xmxMb, 0) + ' MB';
+      $('bootPill').textContent = String(boot.jvmVersion || '').substring(0, 28);
+      // 启动参数表：把「排查时最常看的几项」放前面
+      var rows = [
+        ['PID', boot.pid], ['JVM', boot.jvmName + ' ' + boot.jvmVersion],
+        ['Java 版本', boot.javaVersion], ['-Xmx（堆上限）', numOr(boot.xmxMb, 0) + ' MB'],
+        ['启动时刻', boot.startedAt], ['JVM 运行时长', fmtDur(boot.uptimeMs)],
+        ['系统时区', boot.timezone], ['文件编码', boot.fileEncoding],
+        ['工作目录', boot.workingDir], ['OS', boot.osName],
+        ['JVM 启动参数', (boot.inputArguments && boot.inputArguments.length) ? boot.inputArguments.join(' ') : '(无)']
+      ];
+      var html = '', i;
+      for (i = 0; i < rows.length; i++) {
+        html += '<tr><td class="nowrap">' + esc(rows[i][0]) + '</td><td class="wrap mono">' + esc(rows[i][1] === undefined ? '—' : rows[i][1]) + '</td></tr>';
+      }
+      $('tbodyBoot').innerHTML = html;
+      $('cpuVerdict').innerHTML = '<b>负载判读：</b>' + esc(cpu.verdict || '') +
+        '<br><b>-Xmx 只是堆上限：</b>' + esc(truncate(boot.xmxHint || '', 260)) +
+        '<br><b>注意：</b>' + esc(truncate(boot.inputArgsHint || '', 200));
+      $('rtTime').textContent = '读取于 ' + fmtClock(new Date());
+      state.loaded.runtime = true;
+    }, function (err) { toastErr(err, '运行时'); }));
+    return Promise.all(jobs).then(function () { setBusy(btn, false); });
+  }
+  // 弹层：线程 dump 与 Timer 详情复用同一个层，省一套 DOM
+  function showModal(title, content, meta) {
+    $('dumpMeta').textContent = meta || '—';
+    var h3 = document.querySelector('#dumpModal .modal-head h3');
+    if (h3) h3.textContent = title;
+    $('dumpPre').textContent = content;
+    $('dumpModal').className = 'modal show';
+  }
+  function hideModal() { $('dumpModal').className = 'modal'; }
+  function loadThreadDump() {
+    var btn = $('btnThreadDump');
+    setBusy(btn, true, '生成中…');
+    return getJson(U.rtDump + '?maxThreads=50&maxFrames=15').then(function (d) {
+      showModal('线程 dump', d.dump || '(空)', fmtInt(d.shownThreads) + ' / ' + fmtInt(d.threadCount) +
+        ' 线程 · ' + fmtBytes(d.bytes));
+      toast('线程 dump 已生成', 'ok');
+    }, function (err) { toastErr(err, '线程 dump'); })
+      .then(function () { setBusy(btn, false); });
+  }
+  function loadTimerDetail(key) {
+    return getJson('/ops/metrics/timer?name=' + encodeURIComponent(key)).then(function (d) {
+      showModal('Timer 分位详情', JSON.stringify(d, null, 2), 'name=' + key);
+    }, function (err) { toastErr(err, 'Timer 详情'); });
+  }
+  // 11. 部署视图
+  function loadDeploy() {
+    var btn = $('btnDeployRefresh');
+    setBusy(btn, true, '读取中…');
+    return getJson(U.deploy).then(function (d) {
+      state.deployFiles = d.files || [];
+      $('depPill').textContent = state.deployFiles.length + ' 个文件';
+      $('depDir').textContent = d.dir || '—';
+      var st = d.status || {};
+      $('depNote').innerHTML = '<b>目录：</b><span class="mono">' + esc(d.dir || '—') + '</span>；' +
+        '<b>存在：</b>' + (st.dirExists ? '是' : '否') +
+        '；<b>已就位：</b>' + fmtInt((st.present || []).length) + ' / 期望 ' + fmtInt((st.expected || []).length) +
+        ((st.missing && st.missing.length) ? '；<b style="color:#a40e26">缺失：' + esc(st.missing.join(', ')) + '</b>' : '') +
+        '<br><b>说明：</b>' + esc(d.note || '');
+      var list = $('deployList'), html = '', i, f;
+      for (i = 0; i < state.deployFiles.length; i++) {
+        f = state.deployFiles[i];
+        html += '<div class="file-item' + (f.exists ? '' : ' missing') + '" data-name="' + esc(f.name) + '">' +
+          '<span class="fname">' + esc(f.name) + '</span>' +
+          '<span class="fmeta">' + (f.exists ? fmtBytes(f.size) + ' · ' + fmtInt(f.lines) + ' 行' : '缺失') + '</span></div>';
+      }
+      list.innerHTML = html || emptyHtml('deploy/ 目录下没有文件');
+      $('depTime').textContent = '读取于 ' + fmtClock(new Date());
+      state.loaded.deploy = true;
+      // 默认打开第一个文件，避免右侧长时间空白
+      if (state.deployFiles.length && !state.deployLoaded.__picked) {
+        state.deployLoaded.__picked = true;
+        openDeployFile(state.deployFiles[0].name);
+      }
+    }, function (err) { toastErr(err, '部署脚本'); })
+      .then(function () { setBusy(btn, false); });
+  }
+  function openDeployFile(name) {
+    var items = document.querySelectorAll('#deployList .file-item'), i;
+    for (i = 0; i < items.length; i++) {
+      items[i].className = items[i].getAttribute('data-name') === name ? 'file-item active' : 'file-item';
+    }
+    $('depFileName').textContent = name;
+    $('depFileMeta').textContent = '读取中…';
+    // 缓存已读文件：脚本是静态的，没必要每次点击都重新请求
+    if (state.deployLoaded[name]) {
+      $('preDeployFile').textContent = state.deployLoaded[name].content;
+      $('depFileMeta').textContent = fmtBytes(state.deployLoaded[name].size) + ' · ' + fmtInt(state.deployLoaded[name].lines) + ' 行';
+      return;
+    }
+    getJson(U.deploy + '/' + encodeURIComponent(name)).then(function (d) {
+      state.deployLoaded[name] = d;
+      $('preDeployFile').textContent = d.content || '(空文件)';
+      $('depFileMeta').textContent = fmtBytes(d.size) + ' · ' + fmtInt(d.lines) + ' 行 · ' + (d.purpose || '');
+    }, function (err) {
+      $('preDeployFile').textContent = '读取失败：' + (err && err.message ? err.message : '未知错误');
+      toastErr(err, '文件内容');
+    });
+  }
+  // 12. 轮询：/ops/state 与 /ops/health 每 3 秒刷新一次
+  //     用 polling 标志防重入：上一次还没回来就跳过这一轮，
+  //     否则网络抖动时会堆积请求，越卡越慢。
+  function tickPoll() {
+    if (state.polling) return;
+    state.polling = true;
+    loadState().then(function () {
+      // 健康页在前台时顺带刷新一次探针结果，让红绿徽标是活的
+      if (state.view === 'health') {
+        return loadHealth();
+      }
+      return null;
+    }).then(function () {
+      state.polling = false;
+    }, function () {
+      state.polling = false;
+    });
+  }
+  function schedulePoll() {
+    window.setInterval(tickPoll, POLL_MS);
+  }
+  // 13. 事件绑定
+  function on(id, ev, fn) { var el = $(id); if (el) el.addEventListener(ev, fn); }
+  // 事件委托：动态渲染出来的行（导航项、Timer 详情、部署文件）不逐行绑监听，
+  // 只在容器上绑一次，从 e.target 往上找到带 attrs 的祖先再取值。
+  function delegate(boxId, attr, handler) {
+    var box = $(boxId);
+    if (!box) return;
+    box.addEventListener('click', function (e) {
+      var t = e.target;
+      while (t && t !== box && !t.getAttribute(attr)) t = t.parentNode;
+      if (t && t !== box && t.getAttribute(attr)) { e.preventDefault(); handler(t.getAttribute(attr), e); }
+    });
+  }
+  function bindEvents() {
+    // 固定按钮用「id → 处理函数」映射表，省掉几十行 var x = $('x'); if (x) ...
+    var CLICK = {
+      btnMetricsRefresh: function () { loadMetrics().then(function () { toast('指标已刷新', 'ok'); }); },
+      btnPromRefresh: loadProm,
+      btnPromCopy: function () {
+        if (!state.promText) { toast('先点「重新抓取」', 'info'); return; }
+        copyText(state.promText, 'Prometheus 文本已复制（可直接贴给 Prometheus）');
+      },
+      btnTraceDemo: runTraceDemo, btnTraceAsync: runTraceAsync,
+      btnTraceRefresh: function () { loadTraceCurrent(); loadTraceRecent(); toast('链路视图已刷新', 'ok'); },
+      btnLogDemo: doLogDemo, btnLogMdc: runMdc,
+      btnLogRefresh: function () { loadLogs().then(function () { toast('日志已刷新', 'ok'); }); },
+      btnHealthRefresh: function () { loadHealth().then(function () { toast('探针已重测', 'ok'); }); },
+      btnRtRefresh: function () { loadRuntime().then(function () { toast('运行时已刷新', 'ok'); }); },
+      btnThreadDump: loadThreadDump, btnDumpClose: hideModal,
+      btnDumpCopy: function () { copyText($('dumpPre').textContent, '已复制'); },
+      btnDeployRefresh: function () { loadDeploy().then(function () { toast('文件列表已刷新', 'ok'); }); }
+    };
+    Object.keys(CLICK).forEach(function (id) { on(id, 'click', CLICK[id]); });
+    on('selHist', 'change', function () { state.histKey = $('selHist').value; renderBuckets(); });
+    on('inpMsg', 'keydown', function (e) { if (e.keyCode === 13) { e.preventDefault(); doLogDemo(); } });
+    on('dumpModal', 'click', function (e) { if (e.target === $('dumpModal')) hideModal(); });
+    document.addEventListener('keydown', function (e) { if (e.keyCode === 27) hideModal(); });
+    delegate('sideNav', 'data-view', goView);         // 视图切换
+    delegate('tbodyTimers', 'data-key', loadTimerDetail);
+    delegate('deployList', 'data-name', openDeployFile);
+  }
+  // 14. 启动：先绑事件（页面立刻可交互），再发第一轮请求
+  function boot() {
+    bindEvents();
+    setOnline(false);
+    loadState().then(function (d) {
+      if (d) toast('已连接 lab-ops（' + (d.service || 'lab-ops') + ' :' + (d.port || 8189) + '）', 'ok');
+    });
+    loadMetrics();
+    loadProm();
+    schedulePoll();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
+})();
+</script>
+</body>
+</html>

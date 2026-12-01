@@ -1,0 +1,1296 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>分布式基本功实验台</title>
+<style>
+/* 1. 主题变量：与同目录 netty.html / rbac.html 保持同一套视觉语言 */
+:root { --bg:#f4f6f8; --fg:#1f2328; --muted:#6e7781; --line:#d8dee4; --line-soft:#eaeef2;
+  --head:#24292f; --head-sub:#c9d1d9; --primary:#1f6feb; --primary-dark:#1a5fd0;
+  --ok:#1a7f37; --ok-soft:#dafbe1; --danger:#cf222e; --danger-soft:#ffebe9;
+  --warn:#9a6700; --warn-soft:#fff8c5; --violet:#8250df; --radius:6px; --shadow:0 1px 2px rgba(27,31,36,.08); }
+/* 2. 重置与通用原子类 */
+* { box-sizing:border-box; } html, body { height:100%; }
+body { margin:0; background:var(--bg); color:var(--fg); font:13px/1.6 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif; -webkit-font-smoothing:antialiased; }
+h1, h2, h3, p { margin:0; } .hidden { display:none !important; } .muted { color:var(--muted); }
+.mono { font-family:Consolas,"Courier New",monospace; font-size:12px; } .spacer { margin-left:auto; } .nowrap { white-space:nowrap; }
+/* 3. 控件 */
+button { font:inherit; padding:6px 12px; color:var(--fg); background:#f6f8fa; border:1px solid #d0d7de; border-radius:5px; cursor:pointer; transition:background .12s,border-color .12s,color .12s; }
+button:hover { background:#eef1f4; } button:disabled { opacity:.5; cursor:not-allowed; }
+button.primary { color:#fff; background:var(--primary); border-color:var(--primary); } button.primary:hover { background:var(--primary-dark); }
+button.danger { color:var(--danger); border-color:#f0b6ba; } button.danger:hover { background:var(--danger-soft); }
+button.sm { padding:3px 9px; font-size:12px; }
+input[type=text], input[type=number], select { font:inherit; width:100%; padding:6px 9px; color:var(--fg); background:#fff; border:1px solid #d0d7de; border-radius:5px; outline:none; transition:border-color .12s,box-shadow .12s; }
+input:focus, select:focus { border-color:var(--primary); box-shadow:0 0 0 3px rgba(31,111,235,.15); }
+input::placeholder { color:#a8b1ba; } input[type=range] { width:100%; padding:0; margin:8px 0; accent-color:var(--primary); }
+/* 4. 卡片 / 标签 / 徽标 */
+.card { margin-bottom:14px; background:#fff; border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow); }
+.card > h2 { display:flex; align-items:center; gap:8px; padding:9px 12px; font-size:13px; font-weight:600; background:#fafbfc; border-bottom:1px solid var(--line-soft); border-radius:var(--radius) var(--radius) 0 0; }
+.card > .body { padding:12px; }
+.pill { display:inline-block; padding:0 7px; font-size:11px; font-weight:400; line-height:18px; border-radius:9px; background:#eaeef2; color:#57606a; white-space:nowrap; }
+.pill.ok { color:#116329; background:var(--ok-soft); } .pill.err { color:#a40e26; background:var(--danger-soft); } .pill.warn { color:#7d4e00; background:var(--warn-soft); }
+.pill.blue { color:#0a4fb5; background:#ddf4ff; } .pill.violet { color:#5b2ea6; background:#f0e8ff; }
+.tag { display:inline-block; padding:0 7px; font-size:11.5px; line-height:19px; border-radius:10px; white-space:nowrap; background:#eaeef2; color:#57606a; border:1px solid #dfe4e9; }
+.tag.blue { background:#ddf4ff; border-color:#b6e3ff; color:#0969da; } .tag.green { background:var(--ok-soft); border-color:#aceebb; color:#116329; }
+.tag.gray { background:#f0f2f4; border-color:#e2e6ea; color:var(--muted); } .tag.amber { background:var(--warn-soft); border-color:#f5e6a8; color:#7d4e00; }
+.tag.red { background:var(--danger-soft); border-color:#f0b6ba; color:#a40e26; } .tag.violet { background:#f0e8ff; border-color:#d8c2f7; color:#5b2ea6; }
+/* 5. 顶栏（含服务状态小圆点：绿=在线，红=离线） */
+.topbar { display:flex; align-items:center; gap:14px; min-height:54px; padding:10px 20px; color:#fff; background:var(--head); }
+.topbar .sys { display:flex; align-items:baseline; gap:9px; min-width:0; }
+.topbar h1 { display:flex; align-items:center; gap:8px; font-size:15px; white-space:nowrap; }
+.topbar h1 .mark { display:inline-flex; align-items:center; justify-content:center; width:22px; height:22px; font-size:12px; font-weight:700; background:#30363d; border:1px solid #484f58; border-radius:6px; }
+.topbar .env { font-size:11px; color:var(--head-sub); white-space:nowrap; }
+.topbar .who { display:flex; align-items:center; gap:8px; flex-wrap:wrap; justify-content:flex-end; margin-left:auto; }
+.topbar .chip { display:inline-flex; align-items:center; gap:6px; padding:2px 9px; font-size:12px; color:var(--head-sub); background:rgba(255,255,255,.08); border:1px solid rgba(255,255,255,.12); border-radius:11px; }
+.topbar .chip b { color:#fff; }
+.dot { display:inline-block; width:8px; height:8px; border-radius:50%; background:#8b949e; transition:background .2s; }
+.dot.ok { background:#3fb950; animation:pulse 1.8s ease-out infinite; } .dot.err { background:#f85149; }
+@keyframes pulse { 0% { box-shadow:0 0 0 0 rgba(63,185,80,.55); } 100% { box-shadow:0 0 0 7px rgba(63,185,80,0); } }
+/* 6. 布局 + 左侧 208px 导航 */
+.layout { display:flex; align-items:stretch; min-height:calc(100vh - 54px); }
+.sidenav { flex:0 0 208px; width:208px; padding:12px 10px; background:#fff; border-right:1px solid var(--line); }
+.sidenav .nav-title { padding:4px 8px 8px; font-size:11px; letter-spacing:.5px; color:#8b949e; }
+.sidenav a.nav-item { display:flex; align-items:center; gap:8px; padding:8px 10px; margin-bottom:3px; color:#24292f; border-left:3px solid transparent; border-radius:5px; cursor:pointer; }
+.sidenav a.nav-item:hover { background:#f2f5f8; }
+.sidenav a.nav-item.active { font-weight:600; color:#0a4fb5; background:#eaf2ff; border-left-color:var(--primary); }
+.sidenav a.nav-item .ico { width:14px; font-size:11px; text-align:center; color:#8b949e; }
+.sidenav a.nav-item.active .ico { color:var(--primary); }
+.sidenav .nav-hint { margin-top:14px; padding:9px 10px; font-size:11.5px; line-height:1.7; color:var(--muted); background:#fafbfc; border:1px dashed #dfe4e9; border-radius:5px; }
+.content { flex:1 1 auto; min-width:0; padding:16px 18px 40px; }
+.page { display:none; } .page.active { display:block; }
+.page-head { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:12px; }
+.page-head h2 { font-size:15px; } .page-head .desc { font-size:12px; color:var(--muted); }
+/* 7. 常驻运行态条：每个视图都能看到 /dist/state 的实时结果 */
+.state-strip { display:flex; align-items:center; gap:8px 14px; flex-wrap:wrap; margin-bottom:14px; padding:8px 12px; background:#fff; border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow); }
+.state-strip .si { display:inline-flex; align-items:center; gap:6px; font-size:12px; }
+.state-strip .si .k { color:var(--muted); } .state-strip .si .v { font-weight:600; font-variant-numeric:tabular-nums; }
+/* 8. 说明卡 / 参数卡 / 方案卡 */
+.intro h3 { margin-bottom:6px; font-size:13px; } .intro p { font-size:12.5px; line-height:1.9; } .intro p + p { margin-top:5px; } .intro b { color:#0a4fb5; }
+.stat-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; margin-bottom:14px; }
+.stat { position:relative; overflow:hidden; padding:13px 14px; background:#fff; border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow); }
+.stat .k { font-size:12px; color:var(--muted); }
+.stat .v { font-size:24px; font-weight:600; line-height:1.4; letter-spacing:-.5px; }
+.stat .u { margin-left:4px; font-size:12px; font-weight:400; color:var(--muted); }
+.stat .ico { position:absolute; top:8px; right:10px; font-size:18px; color:#e6eaee; }
+.stat.blue .v { color:#0a4fb5; } .stat.green .v { color:var(--ok); } .stat.amber .v { color:var(--warn); } .stat.violet .v { color:var(--violet); } .stat.red .v { color:var(--danger); }
+.scheme-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; margin-bottom:14px; }
+.scheme { padding:12px 13px; background:#fff; border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow); }
+.scheme.bad { border-left:4px solid var(--danger); } .scheme.mid { border-left:4px solid #d29922; } .scheme.good { border-left:4px solid var(--ok); }
+.scheme-head { display:flex; align-items:center; gap:8px; margin-bottom:2px; }
+.scheme-name { font-size:13px; font-weight:600; } .scheme-sub { margin-bottom:9px; font-size:11.5px; color:var(--muted); }
+.scheme-grid2 { display:grid; grid-template-columns:1fr 1fr; gap:6px 10px; }
+.mini { padding:5px 8px; background:#fafbfc; border:1px solid var(--line-soft); border-radius:5px; }
+.mini .k { font-size:11px; color:var(--muted); } .mini .v { font-size:15px; font-weight:600; font-variant-numeric:tabular-nums; }
+.mini .v small { margin-left:2px; font-size:10.5px; font-weight:400; color:var(--muted); }
+.scheme-foot { margin-top:8px; font-size:11px; line-height:1.7; color:#8b949e; }
+/* 9. 表单 / 表格 / 结论 */
+.form-row { display:flex; align-items:flex-end; gap:10px; flex-wrap:wrap; }
+.fld { display:flex; flex-direction:column; gap:4px; flex:0 0 190px; min-width:0; } .fld.grow { flex:1 1 260px; } .fld.narrow { flex:0 0 130px; }
+.fld > span { font-size:12px; color:#424a53; } .fld > span b { color:var(--primary); }
+.form-tip { margin-top:9px; font-size:11.5px; line-height:1.8; color:var(--muted); }
+.table-scroll { width:100%; overflow-x:auto; }
+table.grid { width:100%; border-collapse:collapse; font-size:12.5px; }
+table.grid th, table.grid td { padding:7px 10px; text-align:left; vertical-align:middle; border-bottom:1px solid var(--line-soft); white-space:nowrap; }
+table.grid th { font-weight:600; color:#57606a; background:#fafbfc; border-bottom:1px solid var(--line); }
+table.grid tbody tr:nth-child(even) { background:#fbfcfd; } table.grid tbody tr:hover { background:#f2f6fb; }
+table.grid tbody tr:last-child td { border-bottom:none; }
+table.grid td.wrap { min-width:200px; white-space:normal; word-break:break-all; }
+table.grid td.empty { padding:26px 10px; text-align:center; color:var(--muted); }
+table.grid tr.row-bad td { background:#fff5f5; } table.grid tr.row-ok td { background:#f6fef9; }
+.cmp-wrap { margin-bottom:12px; }
+.cmp-row { display:flex; align-items:center; gap:10px; margin-bottom:9px; }
+.cmp-label { flex:0 0 148px; font-size:12px; } .cmp-label .mono { display:block; font-size:11px; color:var(--muted); }
+.cmp-track { flex:1 1 auto; height:22px; overflow:hidden; background:#eef1f4; border-radius:5px; box-shadow:inset 0 1px 2px rgba(27,31,36,.06); }
+.cmp-fill { min-width:3px; height:100%; width:0; background:var(--ok); border-radius:5px; transition:width .55s cubic-bezier(.2,.8,.3,1); }
+.cmp-fill.bad { background:var(--danger); } .cmp-fill.warn { background:#d29922; }
+.cmp-val { flex:0 0 104px; font-size:13px; font-weight:600; text-align:right; font-variant-numeric:tabular-nums; }
+.conclusion { margin-top:12px; padding:10px 12px; font-size:12.5px; line-height:1.85; color:#663c00; background:var(--warn-soft); border:1px solid #f0df8a; border-left:4px solid #d4a72c; border-radius:5px; }
+.conclusion b { color:#7d4e00; }
+.summary { margin-top:12px; padding:10px 12px; font-size:12.5px; line-height:1.85; color:#0a3069; background:#eef4ff; border:1px solid #b6d4fe; border-left:4px solid var(--primary); border-radius:5px; }
+.summary b { color:#0a4fb5; }
+.kv-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; }
+.kv-grid .kv-i { padding:7px 9px; background:#fafbfc; border:1px solid var(--line-soft); border-radius:5px; }
+.kv-grid .kv-i .k { font-size:11px; color:var(--muted); } .kv-grid .kv-i .v { font-size:13px; font-weight:600; word-break:break-all; }
+/* 10. 雪花的位分布彩色分段可视化（41 / 10 / 12） */
+.bits-bar { display:flex; height:38px; margin:10px 0 8px; overflow:hidden; border:1px solid var(--line); border-radius:5px; }
+.bits-seg { display:flex; flex-direction:column; align-items:center; justify-content:center; color:#fff; font-family:Consolas,monospace; font-size:11.5px; font-weight:600; line-height:1.35; white-space:nowrap; overflow:hidden; }
+.bits-seg small { font-size:10px; font-weight:400; opacity:.85; }
+.bits-seg.ts { background:linear-gradient(90deg,#1f6feb,#58a6ff); }
+.bits-seg.wk { background:linear-gradient(90deg,#8250df,#a475f9); }
+.bits-seg.sq { background:linear-gradient(90deg,#1a7f37,#3fb950); }
+.bits-legend { display:flex; flex-wrap:wrap; align-items:center; gap:6px 18px; font-size:11.5px; color:var(--muted); }
+.bits-legend i { display:inline-block; width:10px; height:10px; margin-right:5px; border-radius:2px; vertical-align:-1px; }
+.bits-legend i.ts { background:var(--primary); } .bits-legend i.wk { background:var(--violet); } .bits-legend i.sq { background:var(--ok); }
+/* 11. 时间线（租约 / 熔断共用） */
+.tl-item { display:flex; align-items:flex-start; gap:9px; padding:7px 10px; border:1px solid var(--line-soft); border-left:3px solid transparent; border-radius:5px; background:#fbfcfd; margin-bottom:5px; }
+.tl-item.ok { border-left-color:var(--ok); } .tl-item.bad { border-left-color:var(--danger); background:#fffafa; } .tl-item.info { border-left-color:#8b949e; }
+.tl-no { flex:0 0 22px; height:20px; margin-top:1px; font-size:11px; font-weight:600; line-height:19px; text-align:center; color:#57606a; background:#eaeef2; border-radius:10px; }
+.tl-main { flex:1 1 auto; min-width:0; } .tl-phase { font-size:12px; font-weight:600; color:#0a3069; } .tl-note { font-size:11.5px; line-height:1.7; color:var(--muted); }
+.tl-meta { flex:0 0 auto; font-size:11px; color:#57606a; white-space:nowrap; }
+/* 12. toast */
+#toastRoot { position:fixed; top:14px; right:14px; z-index:90; display:flex; flex-direction:column; align-items:flex-end; gap:8px; pointer-events:none; }
+.toast { min-width:220px; max-width:380px; padding:9px 13px; color:#fff; font-size:12.5px; line-height:1.6; border-radius:6px; box-shadow:0 6px 18px rgba(27,31,36,.28); animation:slidein .18s ease-out; }
+.toast.ok { background:#1a7f37; } .toast.err { background:#cf222e; } .toast.info { background:#24292f; }
+.toast .t-ico { margin-right:7px; font-weight:700; }
+.toast.out { opacity:0; transform:translateX(14px); transition:opacity .22s,transform .22s; }
+@keyframes slidein { from { opacity:0; transform:translateX(18px); } to { opacity:1; transform:translateX(0); } }
+.empty-box { padding:26px 12px; font-size:12.5px; color:var(--muted); text-align:center; }
+.empty-box .big { display:block; margin-bottom:6px; font-size:20px; color:#c3ccd5; }
+/* 13. 响应式：<900px 顶栏换行、侧栏变横排标签、网格降列 */
+@media (max-width:900px) {
+  .topbar { flex-wrap:wrap; padding:9px 12px; }
+  .topbar .who { width:100%; margin-left:0; justify-content:flex-start; }
+  .layout { flex-direction:column; min-height:0; }
+  .sidenav { display:flex; flex:0 0 auto; width:100%; gap:6px; padding:8px 10px; overflow-x:auto; border-right:none; border-bottom:1px solid var(--line); }
+  .sidenav .nav-title, .sidenav .nav-hint { display:none; }
+  .sidenav a.nav-item { margin-bottom:0; padding:6px 12px; white-space:nowrap; border-left:none; border-bottom:2px solid transparent; border-radius:5px 5px 0 0; }
+  .sidenav a.nav-item.active { border-left-color:transparent; border-bottom-color:var(--primary); }
+  .content { padding:12px 10px 32px; }
+  .stat-grid, .kv-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .scheme-grid { grid-template-columns:1fr; }
+  .cmp-label { flex-basis:100px; } .cmp-val { flex-basis:84px; }
+}
+@media (max-width:560px) {
+  .stat-grid, .kv-grid { grid-template-columns:1fr; }
+  .fld, .fld.grow, .fld.narrow { flex:1 1 100%; }
+  .scheme-grid2 { grid-template-columns:1fr; }
+}
+</style>
+</head>
+<body>
+<!-- 顶部条：标题 + 服务名端口 + Redis/Nacos/workerId 四个实时小徽章（每 3 秒刷新） -->
+<div class="topbar">
+  <div class="sys">
+    <h1><span class="mark">D</span>分布式基本功实验台</h1>
+    <span class="env" id="svcEnv">lab-distributed · HTTP 8186</span>
+  </div>
+  <div class="who">
+    <span class="chip">Redis <b id="chipRedis">—</b></span>
+    <span class="chip">Nacos 服务 <b id="chipNacos">—</b></span>
+    <span class="chip">workerId <b id="chipWorker">—</b></span>
+    <span class="chip"><i class="dot" id="statusDot"></i><span id="statusText">检测中…</span></span>
+  </div>
+</div>
+<div class="layout">
+  <!-- 左侧导航：6 个学习视图，对应 JD 第 6 条的六项基本功 -->
+  <nav class="sidenav" id="sideNav">
+    <div class="nav-title">学习视图</div>
+    <a class="nav-item active" data-view="idem"><span class="ico">▣</span>幂等</a>
+    <a class="nav-item" data-view="lease"><span class="ico">▤</span>租约与归属</a>
+    <a class="nav-item" data-view="eventual"><span class="ico">⇄</span>最终一致</a>
+    <a class="nav-item" data-view="retry"><span class="ico">↻</span>重试与熔断</a>
+    <a class="nav-item" data-view="discovery"><span class="ico">⌘</span>服务发现</a>
+    <a class="nav-item" data-view="snowflake"><span class="ico">#</span>分布式 ID</a>
+    <div class="nav-hint">六个实验都打真实接口，数据来自本机的 Redis 6379 与 Nacos 8848。看不到数字就说明那台中间件没起来，不是页面坏了。</div>
+  </nav>
+  <main class="content">
+    <!-- 常驻运行态条：/dist/state 每 3 秒刷新，任何视图都能看到 -->
+    <div class="state-strip">
+      <span class="si"><span class="k">服务</span><span class="v mono" id="stService">—</span></span>
+      <span class="si"><span class="k">Redis</span><span class="v" id="stRedis">—</span></span>
+      <span class="si"><span class="k">Nacos 服务数</span><span class="v" id="stNacos">—</span></span>
+      <span class="si"><span class="k">本实例</span><span class="v mono" id="stSelf">—</span></span>
+      <span class="si"><span class="k">workerId</span><span class="v" id="stWorker">—</span></span>
+      <span class="spacer"></span>
+      <span class="muted mono" id="stTime">尚未刷新</span>
+      <button type="button" class="sm danger" id="btnReset">清空本模块 key</button>
+    </div>
+
+    <!-- ========== 视图 1：幂等 ========== -->
+    <section class="page active" id="page-idem">
+      <div class="page-head"><h2>幂等</h2><span class="desc">同一个 requestId 投 5 次，三种实现扣几次钱</span></div>
+      <div class="card intro">
+        <div class="body">
+          <h3>这个实验在证明什么</h3>
+          <p>幂等不是「不重复执行」这么简单。<b>去重</b>只能保证业务执行一次；<b>结果缓存</b>才能让重投的客户端拿到和第一次一致的答案。
+            真实事故里更常见的死法是第三种：占位成功后业务失败，占位却留在那里，于是这个 requestId <b>永远</b>无法再被处理。</p>
+          <p class="muted">三种方案跑同一笔「扣 100 元」的业务，初始余额 250 元。A 没有任何幂等；B 只用 <span class="mono">SET dedup:{reqId} NX EX 600</span> 去重；C 用 SETNX 占位 + 状态机（PROCESSING / SUCCESS / FAILED）+ 结果缓存。</p>
+        </div>
+      </div>
+      <div class="card">
+        <div class="body">
+          <div class="form-row">
+            <label class="fld grow"><span>requestId（同一个值投多次）</span><input type="text" id="idemReqId" value="req-20240101-0001"></label>
+            <label class="fld narrow"><span>投递次数</span><input type="number" id="idemAttempts" min="1" max="20" step="1" value="5"></label>
+            <label class="fld"><span>业务是否失败（试 C 的占位释放）</span>
+              <select id="idemFail">
+                <option value="false" selected>false · 业务成功</option>
+                <option value="true">true · 业务抛异常</option>
+              </select>
+            </label>
+            <button type="button" class="primary" id="btnIdemRun">跑一次对照</button>
+          </div>
+          <p class="form-tip">走 <span class="mono">POST /dist/lab/idempotent</span>。换一个 requestId 再点一次，会看到余额重新从 250 开始算；同一个 requestId 重复点，B 与 C 都会跳过执行——这正是幂等该有的样子。</p>
+        </div>
+      </div>
+      <div class="scheme-grid" id="idemCards">
+        <div class="empty-box" style="grid-column:1/-1"><span class="big">▣</span>点击「跑一次对照」看三种实现的差别</div>
+      </div>
+      <div class="card">
+        <h2>对照表 <span class="pill" id="idemPill">未运行</span></h2>
+        <div class="table-scroll">
+          <table class="grid">
+            <thead><tr><th>方案</th><th>真正执行次数</th><th>累计扣款</th><th>最终余额</th><th>结果缓存命中</th><th>结论</th></tr></thead>
+            <tbody id="idemTbody"><tr><td class="empty" colspan="6">还没有数据</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="card">
+        <h2>逐次轨迹 <span class="pill" id="idemTracePill">0 条</span><span class="spacer"></span><span class="muted">A / B / C 每一次投递都记一行</span></h2>
+        <div class="table-scroll">
+          <table class="grid">
+            <thead><tr><th>方案</th><th>第几次</th><th>是否执行</th><th>余额</th><th class="wrap">说明</th></tr></thead>
+            <tbody id="idemTraceTbody"><tr><td class="empty" colspan="5">还没有数据</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="card"><h2>结论</h2><div class="body" id="idemConclusion"><span class="muted">待运行</span></div></div>
+    </section>
+
+    <!-- ========== 视图 2：租约与归属 ========== -->
+    <section class="page" id="page-lease">
+      <div class="page-head"><h2>租约与归属</h2><span class="desc">多实例抢同一个定时任务：租约负责「谁该干」，fencing 负责「谁写的算数」</span></div>
+      <div class="card intro">
+        <div class="body">
+          <h3>这个实验在证明什么</h3>
+          <p><b>租约不是锁。</b>锁追求互斥，租约追求「带过期时间的归属」——持有者必须不停续租才继续拥有它，续不上就自动易主。
+            这让系统在进程崩溃后能自愈，不用等人来删锁。</p>
+          <p>但只做租约是不够的：<b>GC 停顿、网络分区</b>会让一个实例「以为」自己还持有租约，实际上已经出局，它接下来的写入会覆盖新持有者的成果。
+            所以每次成功 acquire 都要拿一个<b>单调递增的 fencing token</b>，下游存储只接受比自己见过的更大的 token——旧持有者的写入原地失败。</p>
+        </div>
+      </div>
+      <div class="card">
+        <div class="body">
+          <div class="form-row">
+            <label class="fld grow"><span>资源名（模拟一把定时任务的锁）</span><input type="text" id="leaseRes" value="cron-settle"></label>
+            <label class="fld narrow"><span>并发实例数</span><input type="number" id="leaseOwners" min="1" max="8" step="1" value="3"></label>
+            <label class="fld narrow"><span>租约 TTL（ms）</span><input type="number" id="leaseTtl" min="500" max="60000" step="500" value="3000"></label>
+            <button type="button" class="primary" id="btnLeaseRun">演一遍抢占与僵尸写入</button>
+          </div>
+          <p class="form-tip">走 <span class="mono">POST /dist/lab/lease</span>。为了不让你等 3 秒，阶段 4 用「直接 DEL 租约 key」等价表示「租约自然过期」——key 没了就是没了，时序完全等价。</p>
+        </div>
+      </div>
+      <div class="stat-grid" id="leaseStats">
+        <div class="stat blue"><div class="k">最终 fencing token</div><div class="v" id="lsToken">—</div><div class="ico">#</div></div>
+        <div class="stat green"><div class="k">存储里记住的 token</div><div class="v" id="lsStore">—</div><div class="ico">▤</div></div>
+        <div class="stat amber"><div class="k">被拒绝的僵尸写入</div><div class="v" id="lsRejected">—</div><div class="ico">⛔</div></div>
+        <div class="stat violet"><div class="k">租约 key</div><div class="v mono" id="lsKey" style="font-size:13px">—</div><div class="ico">⚿</div></div>
+      </div>
+      <div class="card">
+        <h2>各 owner 的归属账本 <span class="pill" id="leasePill">未运行</span></h2>
+        <div class="table-scroll">
+          <table class="grid">
+            <thead><tr><th>owner</th><th>抢到租约</th><th>fencing token</th><th>续租成功</th><th>释放成功</th><th>被拒写入</th></tr></thead>
+            <tbody id="leaseTbody"><tr><td class="empty" colspan="6">还没有数据</td></tr></tbody>
+          </table>
+        </div>
+        <div class="body"><p class="form-tip">注意 <b>instance-1</b> 那一行：它抢到过租约、也续租成功过，但最终的「释放成功」是 false、「被拒写入」是 1。这正是边界时间线上旧持有者的处境——它做过正确的事，只是在错误的时间醒来。</p></div>
+      </div>
+      <div class="card">
+        <h2>时间线 <span class="pill" id="leaseTlPill">0 步</span></h2>
+        <div class="body" id="leaseTimeline"><div class="empty-box"><span class="big">▤</span>还没有数据</div></div>
+      </div>
+      <div class="card"><h2>如果没有 fencing 会怎样</h2><div class="body" id="leaseNoFencing"><span class="muted">待运行</span></div></div>
+      <div class="card"><h2>结论</h2><div class="body" id="leaseConclusion"><span class="muted">待运行</span></div></div>
+    </section>
+
+    <!-- ========== 视图 3：最终一致 ========== -->
+    <section class="page" id="page-eventual">
+      <div class="page-head"><h2>最终一致</h2><span class="desc">下单扣库存 + 发积分：本地事务先写「待确认」，失败进补偿队列</span></div>
+      <div class="card intro">
+        <div class="body">
+          <h3>这个实验在证明什么</h3>
+          <p>CAP 里这里明确<b>选 AP</b>：可用性优先，接受中间态不一致。第一个本地事务成功后立刻返回，第二个远程步骤异步做；做失败就进补偿队列，
+            靠重试让它<b>最终</b>收敛。<b>「最终」不是「马上」</b>，这中间一定有一个脏窗口，工程上要做的是把窗口缩短并让它可观测，而不是假装它不存在。</p>
+          <p class="muted">四种方案的取舍：<b>本地消息表</b>最轻，要求消息落库和业务在同一个本地事务里；<b>事务消息</b>（RocketMQ）由 MQ 保证半消息回查，但要引入 MQ；
+            <b>TCC</b> 一致性最强但每个操作都要写 Try/Confirm/Cancel 三个接口，业务侵入最大；<b>Saga</b> 每步都配一个补偿动作，实现最轻，
+            但只保证最终一致且补偿本身必须幂等。本实验用的是最轻的 Saga 式补偿。</p>
+        </div>
+      </div>
+      <div class="card">
+        <div class="body">
+          <div class="form-row">
+            <label class="fld grow"><span>事务 ID（同一个值再点一次会走「幂等回放」）</span><input type="text" id="txId" value="tx-20240101-0001"></label>
+            <label class="fld"><span>第二步（发积分）是否失败</span>
+              <select id="txFail">
+                <option value="true" selected>true · 制造不一致，看补偿</option>
+                <option value="false">false · 一路成功</option>
+              </select>
+            </label>
+            <button type="button" class="primary" id="btnTxRun">跑一次事务</button>
+          </div>
+          <p class="form-tip">走 <span class="mono">POST /dist/lab/eventual</span>。第一次跑是真实执行；<b>用同一个 txId 再跑一次</b>，会看到 replayed=true 并原样回放上次的步骤与补偿——这就是「事务级幂等」。</p>
+        </div>
+      </div>
+      <div class="stat-grid">
+        <div class="stat blue"><div class="k">最终状态</div><div class="v" id="txFinal" style="font-size:20px">—</div><div class="ico">◎</div></div>
+        <div class="stat green"><div class="k">总耗时</div><div class="v" id="txCost">—<span class="u">ms</span></div><div class="ico">⏱</div></div>
+        <div class="stat amber"><div class="k">补偿动作</div><div class="v" id="txComp">—</div><div class="ico">↩</div></div>
+        <div class="stat violet"><div class="k">是否幂等回放</div><div class="v" id="txReplay" style="font-size:20px">—</div><div class="ico">⟲</div></div>
+      </div>
+      <div class="card">
+        <h2>事务步骤 <span class="pill" id="txPill">未运行</span></h2>
+        <div class="table-scroll">
+          <table class="grid">
+            <thead><tr><th>顺序</th><th>步骤</th><th>服务</th><th>状态</th><th>耗时</th><th class="wrap">说明</th></tr></thead>
+            <tbody id="txTbody"><tr><td class="empty" colspan="6">还没有数据</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="card">
+        <h2>补偿队列（ZSET） <span class="pill" id="txCompPill">0 条</span></h2>
+        <div class="table-scroll">
+          <table class="grid">
+            <thead><tr><th>补偿步骤</th><th>动作</th><th>状态</th><th>已重试</th><th>入队时间</th><th class="wrap">说明</th></tr></thead>
+            <tbody id="txCompTbody"><tr><td class="empty" colspan="6">没有补偿动作</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="card"><h2>结论</h2><div class="body" id="txConclusion"><span class="muted">待运行</span></div></div>
+    </section>
+
+    <!-- ========== 视图 4：重试与熔断 ========== -->
+    <section class="page" id="page-retry">
+      <div class="page-head"><h2>重试与熔断</h2><span class="desc">下游 30% 概率失败，三种策略的成功率与代价</span></div>
+      <div class="card intro">
+        <div class="body">
+          <h3>这个实验在证明什么</h3>
+          <p>重试能救回请求，但<b>重试只对幂等操作安全</b>——重发一次扣款就是多扣一次钱，重发一次下单就是多下一单。
+            另外，<b>超时必须小于上游超时</b>：上游 1 秒就放弃你了，你却在下面重试 5 次共 10 秒，那些成功的结果没人接，纯属浪费下游容量。</p>
+          <p>指数退避解决的是「不要一下子把请求全打过去」，但<b>没有抖动的指数退避等于把请求排队打过去</b>——
+            所有客户端同时失败、同时等 1 秒、同时重试，第二波依然是尖峰。<b>抖动</b>（random(0, base)）才是把这一批拆散的关键。</p>
+        </div>
+      </div>
+      <div class="card">
+        <div class="body">
+          <div class="form-row">
+            <label class="fld narrow"><span>请求总数</span><input type="number" id="retryCalls" min="10" max="2000" step="10" value="500"></label>
+            <label class="fld narrow"><span>下游失败率</span><input type="number" id="retryFail" min="0" max="1" step="0.05" value="0.3"></label>
+            <button type="button" class="primary" id="btnRetryRun">跑三种策略</button>
+          </div>
+          <p class="form-tip">走 <span class="mono">POST /dist/lab/retry</span>。注意：<b>这里不会真的 sleep</b>，退避时间按公式累加进延迟统计，否则 500 次调用要卡住十几秒。成功率与尝试次数是真实的，延迟是「理论值」。</p>
+        </div>
+      </div>
+      <div class="card">
+        <h2>成功率对比 <span class="pill" id="retryPill">未运行</span></h2>
+        <div class="body">
+          <div class="cmp-wrap" id="retryBars"><div class="empty-box"><span class="big">↻</span>还没有数据</div></div>
+        </div>
+      </div>
+      <div class="card">
+        <h2>三种策略明细</h2>
+        <div class="table-scroll">
+          <table class="grid">
+            <thead><tr><th>策略</th><th>成功率</th><th>总尝试次数</th><th>平均延迟</th><th>最大延迟</th><th class="wrap">说明</th></tr></thead>
+            <tbody id="retryTbody"><tr><td class="empty" colspan="6">还没有数据</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="card">
+        <div class="body">
+          <div class="form-row">
+            <label class="fld"><span>断路器场景</span>
+              <select id="circuitMode">
+                <option value="normal">normal · 下游健康（失败率 0）</option>
+                <option value="flaky" selected>flaky · 下游 30% 失败</option>
+                <option value="down">down · 下游全挂（失败率 100%）</option>
+              </select>
+            </label>
+            <button type="button" class="primary" id="btnCircuitRun">跑一次熔断演示</button>
+          </div>
+          <p class="form-tip">走 <span class="mono">POST /dist/lab/circuit</span>。状态机 <span class="mono">CLOSED → OPEN → HALF_OPEN → CLOSED</span>：连续失败 N 次就打开，打开期间<b>直接快速失败</b>（连请求都不发出去），冷却若干个调用后放一个探针进 HALF_OPEN 试水。</p>
+        </div>
+      </div>
+      <div class="stat-grid">
+        <div class="stat blue"><div class="k">最终状态</div><div class="v" id="cbFinal" style="font-size:20px">—</div><div class="ico">◎</div></div>
+        <div class="stat green"><div class="k">放行</div><div class="v" id="cbAllowed">—<span class="u">次</span></div><div class="ico">→</div></div>
+        <div class="stat red"><div class="k">快速失败</div><div class="v" id="cbBlocked">—<span class="u">次</span></div><div class="ico">⛔</div></div>
+        <div class="stat amber"><div class="k">成功 / 失败</div><div class="v" id="cbSf" style="font-size:20px">—</div><div class="ico">✓</div></div>
+      </div>
+      <div class="card">
+        <h2>状态变迁时间线 <span class="pill" id="cbPill">0 步</span></h2>
+        <div class="body" id="cbTimeline"><div class="empty-box"><span class="big">◎</span>还没有数据</div></div>
+      </div>
+      <div class="card"><h2>结论</h2><div class="body" id="retryConclusion"><span class="muted">待运行</span></div></div>
+    </section>
+
+    <!-- ========== 视图 5：服务发现 ========== -->
+    <section class="page" id="page-discovery">
+      <div class="page-head">
+        <h2>服务注册与发现</h2><span class="desc">注册中心的本质就是一张「服务名 → 实例列表」的缓存</span>
+        <span class="spacer"></span>
+        <button type="button" class="sm" id="btnDiscRefresh">刷新</button>
+      </div>
+      <div class="card intro">
+        <div class="body">
+          <h3>这个实验在证明什么</h3>
+          <p>Nacos 客户端每 15 秒发一次心跳；30 秒没心跳标记不健康；60 秒没心跳才真正摘除。
+            所以<b>「实例列表是一个尽力而为的快照」</b>——你看到的 healthy 不代表下一秒还对，
+            客户端必须自己带超时、重试、熔断，不能把注册中心的判断当成强一致的事实。</p>
+          <p>另一个关键点是<b>客户端缓存</b>：Nacos 会把实例列表落一份到本地内存和磁盘，即使 Nacos 暂时不可达，服务间调用仍能用旧列表继续转发。
+            这正是 <span class="mono">lb://</span> 比写死 IP 强的地方：写死 IP 时扩缩容要改配置重启，<span class="mono">lb://</span> 只是列表里多一行少一行，调用方无感。</p>
+        </div>
+      </div>
+      <div class="card">
+        <h2>全部服务与实例 <span class="pill" id="discPill">加载中</span><span class="spacer"></span><span class="muted">GET /dist/lab/discovery/services</span></h2>
+        <div class="table-scroll">
+          <table class="grid">
+            <thead><tr><th>服务名</th><th>实例数</th><th>实例 host:port</th><th>healthy</th><th>cluster</th><th>weight</th></tr></thead>
+            <tbody id="discTbody"><tr><td class="empty" colspan="6">加载中…</td></tr></tbody>
+          </table>
+        </div>
+        <div class="body" id="discNote"><span class="muted">等待数据</span></div>
+      </div>
+      <div class="card">
+        <div class="body">
+          <div class="form-row">
+            <label class="fld grow"><span>按服务名查实例</span><input type="text" id="discSid" value="lab-distributed"></label>
+            <button type="button" id="btnDiscInstances">查实例</button>
+            <button type="button" class="primary" id="btnDiscPick">做一次负载均衡选择</button>
+          </div>
+          <p class="form-tip">「查实例」走 <span class="mono">GET /dist/lab/discovery/instances?serviceId=</span>；「负载均衡选择」走 <span class="mono">POST /dist/lab/discovery/pick?serviceId=</span>，它调用真实的 <span class="mono">LoadBalancerClient.choose()</span>，连点几次会看到选中的实例在变（轮询）。</p>
+        </div>
+      </div>
+      <div class="card">
+        <h2>实例明细 <span class="pill" id="discInstPill">0 个</span></h2>
+        <div class="table-scroll">
+          <table class="grid">
+            <thead><tr><th>instanceId</th><th>host</th><th>port</th><th>uri</th><th>healthy</th><th>secure</th></tr></thead>
+            <tbody id="discInstTbody"><tr><td class="empty" colspan="6">还没有查询</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="card">
+        <h2>负载均衡选择结果 <span class="pill" id="discPickPill">未选择</span></h2>
+        <div class="body" id="discPickBody"><span class="muted">点上面的「做一次负载均衡选择」</span></div>
+      </div>
+    </section>
+
+    <!-- ========== 视图 6：分布式 ID ========== -->
+    <section class="page" id="page-snowflake">
+      <div class="page-head"><h2>分布式 ID 与时钟</h2><span class="desc">UUID / Redis INCR / 雪花算法，各生成一批 ID 看差别</span></div>
+      <div class="card intro">
+        <div class="body">
+          <h3>这个实验在证明什么</h3>
+          <p>雪花算法把 64 位切成 <b>1 位符号 + 41 位时间戳 + 10 位机器号 + 12 位序列</b>，41 位毫秒时间戳够用 69 年，12 位序列让每毫秒能发 4096 个。
+            它本地生成、趋势递增，是目前最常用的方案。</p>
+          <p>但它有<b>两个致命依赖</b>：①<b>时钟回拨</b>——<span class="mono">System.currentTimeMillis()</span> 变小会让同一毫秒的号重复发出去，
+            本实验的实现里做了检测（回拨 ≤5ms 就自旋等待，超过就抛异常拒绝发号）；②<b>机器号必须唯一</b>——两台机器用同一个 workerId，
+            同一毫秒同一序列直接撞 ID。前者代码能兜，后者只能靠外部分配机制（配置中心 / K8s StatefulSet 序号 / 数据库号段）保证，代码兜不住。</p>
+        </div>
+      </div>
+      <div class="card">
+        <div class="body">
+          <div class="form-row">
+            <label class="fld"><span>方案</span>
+              <select id="idType">
+                <option value="snowflake" selected>snowflake · 雪花</option>
+                <option value="uuid">uuid · 随机 128 位</option>
+                <option value="redis">redis · INCR 自增</option>
+              </select>
+            </label>
+            <label class="fld narrow"><span>生成数量</span><input type="number" id="idCount" min="1" max="100000" step="100" value="10000"></label>
+            <button type="button" class="primary" id="btnIdRun">跑三种方案对照</button>
+          </div>
+          <p class="form-tip">走 <span class="mono">POST /dist/lab/id</span>，页面会依次请求 <span class="mono">uuid</span> / <span class="mono">redis</span> / <span class="mono">snowflake</span> 三种 type。
+            Redis 每生成一个 ID 要一次网络往返，10000 个大约需要 3 秒——这不是页面卡了，这正是它的性能上限。</p>
+        </div>
+      </div>
+      <div class="scheme-grid" id="idCards">
+        <div class="empty-box" style="grid-column:1/-1"><span class="big">#</span>点击「跑三种方案对照」</div>
+      </div>
+      <div class="card">
+        <h2>雪花的位分布 <span class="pill blue">41 / 10 / 12</span></h2>
+        <div class="body" id="idBits">
+          <div class="bits-bar">
+            <div class="bits-seg ts" style="width:65.08%">41 位时间戳<small>毫秒（相对 epoch，够 69 年）</small></div>
+            <div class="bits-seg wk" style="width:15.87%">10 位<small>机器号</small></div>
+            <div class="bits-seg sq" style="width:19.05%">12 位<small>序列</small></div>
+          </div>
+          <div class="bits-legend">
+            <span><i class="ts"></i>时间戳 41 位 · 决定趋势递增</span>
+            <span><i class="wk"></i>机器号 10 位 · 最多 1024 台，必须唯一</span>
+            <span><i class="sq"></i>序列 12 位 · 每毫秒 4096 个</span>
+            <span>另有 1 位符号位恒为 0（Java long 为正数）</span>
+          </div>
+          <p class="form-tip" id="idBitsNote">跑一次雪花之后，这里会显示本次使用的 epoch、workerId 和回拨检测计数。</p>
+        </div>
+      </div>
+      <div class="card">
+        <h2>三方案对照</h2>
+        <div class="table-scroll">
+          <table class="grid">
+            <thead><tr><th>方案</th><th>唯一数</th><th>有序</th><th>位数</th><th>QPS</th><th>首个 / 末个 ID</th><th class="wrap">说明</th></tr></thead>
+            <tbody id="idTbody"><tr><td class="empty" colspan="7">还没有数据</td></tr></tbody>
+          </table>
+        </div>
+      </div>
+      <div class="card"><h2>结论</h2><div class="body" id="idConclusion"><span class="muted">待运行</span></div></div>
+    </section>
+  </main>
+</div>
+<div id="toastRoot"></div>
+<noscript><div style="padding:20px;text-align:center;color:#cf222e">这个页面完全靠原生 JS 驱动，请启用 JavaScript。</div></noscript>
+<script>
+(function () {
+  'use strict';
+
+  var POLL_MS = 3000;
+  // 全部走同源相对路径：网关已配 /dist/** -> lb://lab-distributed，页面本身不联网
+  var URL = {
+    state: '/dist/state',
+    idem: '/dist/lab/idempotent',
+    lease: '/dist/lab/lease',
+    eventual: '/dist/lab/eventual',
+    retry: '/dist/lab/retry',
+    circuit: '/dist/lab/circuit',
+    discServices: '/dist/lab/discovery/services',
+    discInstances: '/dist/lab/discovery/instances',
+    discPick: '/dist/lab/discovery/pick',
+    id: '/dist/lab/id',
+    reset: '/dist/admin/reset'
+  };
+
+  var state = { view: 'idem', online: false, polling: false, discLoaded: false };
+
+  // ================= 1. 基础工具 =================
+  function $(id) { return document.getElementById(id); }
+
+  // 唯一 XSS 防线：所有动态文本都必须过这里再拼进 innerHTML
+  function esc(v) {
+    return String(v === null || v === undefined ? '' : v).replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+  // 后端部分 note 里带了 <b> 强调标记，直接 esc 会露出标签；
+  // 先剥标签再过 esc —— 顺序不能反，esc 必须是最后一道。
+  function stripTags(v) {
+    return String(v === null || v === undefined ? '' : v).replace(/<\/?[a-zA-Z][^>]*>/g, '');
+  }
+  function rich(v) { return esc(stripTags(v)); }
+
+  function pad2(n) { return (n < 10 ? '0' : '') + n; }
+  function fmtInt(v) { var n = Number(v); return isNaN(n) ? '0' : String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+  function fmtMs(v) { var n = Number(v); return isNaN(n) ? '— ms' : fmtInt(Math.round(n)) + ' ms'; }
+  function fmtClock(d) { return pad2(d.getHours()) + ':' + pad2(d.getMinutes()) + ':' + pad2(d.getSeconds()); }
+  function numOr(v, dft) { var n = Number(v); return isNaN(n) ? dft : n; }
+  function emptyHtml(txt) { return '<div class="empty-box"><span class="big">◌</span>' + esc(txt) + '</div>'; }
+  function pct(v) { var n = Number(v); return isNaN(n) ? '0%' : (Math.round(n * 10) / 10) + '%'; }
+
+  // ================= 2. toast =================
+  function toast(msg, kind) {
+    var type = kind || 'info';
+    var el = document.createElement('div');
+    el.className = 'toast ' + type;
+    el.innerHTML = '<span class="t-ico">' + (type === 'ok' ? '✔' : (type === 'err' ? '✕' : 'ℹ')) + '</span>' + esc(msg);
+    $('toastRoot').appendChild(el);
+    window.setTimeout(function () {
+      el.className = el.className + ' out';
+      window.setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 240);
+    }, 2600);
+  }
+
+  // ================= 3. 请求封装：统一信封 {code,msg,data} =================
+  // 必须显式处理四类失败：网络异常 / 非 JSON / code!=200 / data==null
+  function ApiError(kind, msg, code) { this.kind = kind; this.message = msg; this.code = code; this.api = true; }
+  function api(url, opt) {
+    return fetch(url, opt).then(function (res) {
+      return res.text().then(function (txt) {
+        var json = null;
+        try { json = txt ? JSON.parse(txt) : null; } catch (e) { json = null; }
+        if (!json) throw new ApiError('json', '响应不是合法 JSON（HTTP ' + res.status + '）', res.status);
+        if (!res.ok) throw new ApiError('http', json.msg || ('请求失败 HTTP ' + res.status), res.status);
+        if (json.code !== 200) throw new ApiError('code', json.msg || '接口返回非 200 业务码', json.code);
+        if (json.data === null || json.data === undefined) throw new ApiError('data', json.msg || '响应 data 为空', json.code);
+        return json.data;
+      });
+    }).catch(function (err) {
+      if (err && err.api) throw err;
+      throw new ApiError('net', '网络异常，无法请求 ' + url, 0);
+    });
+  }
+  function getJson(url) { return api(url, { method: 'GET', cache: 'no-store', headers: { 'Accept': 'application/json' } }); }
+  function postJson(url, body) {
+    var cfg = { method: 'POST', cache: 'no-store', headers: { 'Accept': 'application/json' } };
+    if (body !== undefined) { cfg.headers['Content-Type'] = 'application/json'; cfg.body = JSON.stringify(body); }
+    return api(url, cfg);
+  }
+  function toastErr(err, where) {
+    var prefix = where ? (where + '：') : '';
+    if (!err || !err.api) { toast(prefix + '未知错误', 'err'); return; }
+    if (err.kind === 'net') toast(prefix + '网络异常，接口不可达', 'err');
+    else if (err.kind === 'data') toast(prefix + '响应 data 为空（' + err.message + '）', 'err');
+    else if (err.kind === 'code') toast(prefix + '业务码 ' + err.code + '：' + err.message, 'err');
+    else toast(prefix + err.message, 'err');
+  }
+  // 按钮 loading 态：禁用 + 换文案，避免“点了没反应”的错觉
+  function setBusy(btn, on, label) {
+    if (!btn) return;
+    if (on) { btn.setAttribute('data-old-text', btn.textContent); btn.disabled = true; btn.textContent = label || '处理中…'; }
+    else {
+      var old = btn.getAttribute('data-old-text');
+      btn.disabled = false;
+      if (old) btn.textContent = old;
+      btn.removeAttribute('data-old-text');
+    }
+  }
+
+  // ================= 4. 视图切换（懒加载） =================
+  var VIEW_ENTER = {
+    idem: function () { refreshState(false); },
+    lease: function () { refreshState(false); },
+    eventual: function () { refreshState(false); },
+    retry: function () { refreshState(false); },
+    discovery: function () { refreshState(false); loadServices(false); },
+    snowflake: function () { refreshState(false); }
+  };
+  function goView(name) {
+    if (!VIEW_ENTER[name]) return;
+    state.view = name;
+    var navs = document.querySelectorAll('.sidenav .nav-item'), i;
+    for (i = 0; i < navs.length; i++) navs[i].className = navs[i].getAttribute('data-view') === name ? 'nav-item active' : 'nav-item';
+    var pages = document.querySelectorAll('.page');
+    for (i = 0; i < pages.length; i++) pages[i].className = pages[i].id === 'page-' + name ? 'page active' : 'page';
+    VIEW_ENTER[name]();
+    window.scrollTo(0, 0);
+  }
+
+  // ================= 5. 运行态：/dist/state 每 3 秒刷 =================
+  function setOnline(on) {
+    state.online = !!on;
+    var dot = $('statusDot'), txt = $('statusText');
+    if (dot) dot.className = state.online ? 'dot ok' : 'dot err';
+    if (txt) txt.textContent = state.online ? '在线' : '离线';
+  }
+  function renderState(d) {
+    setOnline(true);
+    if ($('svcEnv')) $('svcEnv').textContent = (d.service ? String(d.service) : 'lab-distributed') + ' · HTTP ' + fmtInt(numOr(d.port, 8186));
+    var redisOk = !!d.redisConnected;
+    if ($('chipRedis')) $('chipRedis').textContent = redisOk ? '在线' : '离线';
+    if ($('chipNacos')) $('chipNacos').textContent = fmtInt(numOr(d.nacosServices, 0));
+    if ($('chipWorker')) $('chipWorker').textContent = String(numOr(d.workerId, 0));
+    if ($('stService')) $('stService').textContent = String(d.service || '—');
+    if ($('stRedis')) $('stRedis').innerHTML = redisOk ? '<span class="tag green">已连接</span>' : '<span class="tag red">不可达</span>';
+    if ($('stNacos')) $('stNacos').textContent = fmtInt(numOr(d.nacosServices, 0));
+    var self = d.selfInstance || {};
+    if ($('stSelf')) $('stSelf').textContent = self.registered ? (String(self.host || '') + ':' + fmtInt(numOr(self.port, 0))) : '未注册';
+    if ($('stWorker')) $('stWorker').textContent = String(numOr(d.workerId, 0));
+    if ($('stTime')) $('stTime').textContent = '更新于 ' + fmtClock(new Date());
+  }
+  function renderOffline() {
+    setOnline(false);
+    if ($('stTime')) $('stTime').textContent = '接口不可达';
+  }
+  function refreshState(manual) {
+    if (state.polling) { if (manual) toast('上一次刷新还没结束，请稍等', 'info'); return Promise.resolve(false); }
+    state.polling = true;
+    return getJson(URL.state).then(function (d) {
+      renderState(d); state.polling = false; return true;
+    }, function (err) {
+      if (manual || state.online) toastErr(err, '服务状态');
+      renderOffline(); state.polling = false; return false;
+    });
+  }
+  var pollTimer = 0;
+  function schedulePoll() {
+    if (pollTimer) window.clearTimeout(pollTimer);
+    pollTimer = window.setTimeout(function () { pollTimer = 0; tickPoll(); }, POLL_MS);
+  }
+  function tickPoll() {
+    var next = function () { schedulePoll(); };
+    refreshState(false).then(next, next);
+  }
+
+  // ================= 6. 实验 1：幂等 =================
+  function schemeCardHtml(sc, tone) {
+    var s = sc || {};
+    var h = '<div class="scheme ' + tone + '">';
+    h += '<div class="scheme-head"><span class="scheme-name">' + esc(s.scheme || '?') + ' · ' + esc(s.title || '') + '</span></div>';
+    h += '<div class="scheme-sub">executed / deducted / finalBalance / resultCacheHit</div>';
+    h += '<div class="scheme-grid2">';
+    h += '<div class="mini"><div class="k">执行次数 executed</div><div class="v">' + fmtInt(s.executed) + '<small>次</small></div></div>';
+    h += '<div class="mini"><div class="k">累计扣款 deducted</div><div class="v">' + fmtInt(s.deducted) + '<small>元</small></div></div>';
+    h += '<div class="mini"><div class="k">最终余额 finalBalance</div><div class="v">' + fmtInt(s.finalBalance) + '<small>元</small></div></div>';
+    h += '<div class="mini"><div class="k">结果缓存命中</div><div class="v">' + fmtInt(s.resultCacheHit) + '<small>次</small></div></div>';
+    h += '</div><div class="scheme-foot">' + rich(s.note) + '</div></div>';
+    return h;
+  }
+  function idemRowTone(sc) {
+    var s = sc || {};
+    if (numOr(s.executed, 0) > 1) return 'row-bad';
+    if (numOr(s.resultCacheHit, 0) > 0) return 'row-ok';
+    return '';
+  }
+  function renderIdem(d) {
+    var a = d.a || {}, b = d.b || {}, c = d.c || {};
+    $('idemCards').innerHTML = schemeCardHtml(a, 'bad') + schemeCardHtml(b, 'mid') + schemeCardHtml(c, 'good');
+    if ($('idemPill')) { $('idemPill').className = 'pill ok'; $('idemPill').textContent = 'requestId=' + String(d.requestId || ''); }
+
+    var rows = [
+      { s: a, verdict: '重复扣款：requestId 完全没参与判断' },
+      { s: b, verdict: '只执行一次，但重投方拿不到结果（skipped=' + fmtInt(b.skipped) + '）' },
+      { s: c, verdict: '只执行一次，重投直接回放首次结果' }
+    ];
+    var h = '', i, r, s;
+    for (i = 0; i < rows.length; i++) {
+      r = rows[i]; s = r.s;
+      h += '<tr class="' + idemRowTone(s) + '"><td><b>' + esc(s.scheme || '') + '</b> ' + esc(s.title || '') + '</td>';
+      h += '<td class="mono">' + fmtInt(s.executed) + '</td><td class="mono">' + fmtInt(s.deducted) + '</td>';
+      h += '<td class="mono">' + fmtInt(s.finalBalance) + '</td><td class="mono">' + fmtInt(s.resultCacheHit) + '</td>';
+      h += '<td class="wrap">' + esc(r.verdict) + '</td></tr>';
+    }
+    $('idemTbody').innerHTML = h;
+
+    // 逐次轨迹：三个方案的 trace 合并成一张表，方便横向比同一「第几次」
+    var list = [], j, t, arr;
+    var marks = [['A', a.trace], ['B', b.trace], ['C', c.trace]];
+    for (i = 0; i < marks.length; i++) {
+      arr = marks[i][1] || [];
+      for (j = 0; j < arr.length; j++) list.push({ scheme: marks[i][0], t: arr[j] });
+    }
+    if (!list.length) {
+      $('idemTraceTbody').innerHTML = '<tr><td class="empty" colspan="5">没有轨迹</td></tr>';
+    } else {
+      h = '';
+      for (i = 0; i < list.length; i++) {
+        t = list[i].t;
+        var accepted = t.accepted === true;
+        var bal = (t.balanceAfter === undefined || t.balanceAfter === null) ? '—' : fmtInt(t.balanceAfter);
+        h += '<tr class="' + (accepted ? 'row-ok' : '') + '"><td><b>' + esc(list[i].scheme) + '</b></td>';
+        h += '<td class="mono">' + fmtInt(t.attempt) + '</td>';
+        h += '<td>' + (accepted ? '<span class="tag green">执行</span>' : '<span class="tag gray">跳过</span>') + '</td>';
+        h += '<td class="mono">' + esc(bal) + '</td><td class="wrap">' + rich(t.note) + '</td></tr>';
+      }
+      $('idemTraceTbody').innerHTML = h;
+    }
+    if ($('idemTracePill')) $('idemTracePill').textContent = list.length + ' 条';
+    $('idemConclusion').innerHTML = '<div class="conclusion">' + rich(d.conclusion) + '</div>';
+  }
+  function runIdem() {
+    var btn = $('btnIdemRun');
+    var reqId = $('idemReqId') ? String($('idemReqId').value).replace(/^\s+|\s+$/g, '') : '';
+    if (!reqId) { toast('requestId 不能为空', 'err'); return Promise.resolve(); }
+    setBusy(btn, true, '执行中…');
+    return postJson(URL.idem, {
+      requestId: reqId,
+      attempts: numOr($('idemAttempts') && $('idemAttempts').value, 5),
+      failBusiness: ($('idemFail') && $('idemFail').value) === 'true'
+    }).then(function (d) {
+      renderIdem(d);
+      toast('对照完成：A 扣 ' + fmtInt(d.a && d.a.deducted) + ' 元，B/C 只扣 ' + fmtInt(d.b && d.b.deducted) + ' 元', 'ok');
+    }, function (err) {
+      toastErr(err, '幂等实验');
+      if ($('idemPill')) { $('idemPill').className = 'pill err'; $('idemPill').textContent = '失败'; }
+    }).then(function () { setBusy(btn, false); });
+  }
+
+  // ================= 7. 实验 2：租约与 fencing =================
+  function renderLease(d) {
+    var stats = d.ownerStats || [], tl = d.timeline || [], i, s, t;
+    if ($('lsToken')) $('lsToken').innerHTML = esc(fmtInt(d.finalFencingToken));
+    if ($('lsStore')) $('lsStore').innerHTML = esc(d.storeToken === null || d.storeToken === undefined ? '—' : String(d.storeToken));
+    var rejected = 0;
+    for (i = 0; i < stats.length; i++) rejected += numOr(stats[i].rejectedWrites, 0);
+    if ($('lsRejected')) $('lsRejected').innerHTML = esc(fmtInt(rejected));
+    if ($('lsKey')) $('lsKey').textContent = String(d.leaseKey || '—');
+    if ($('leasePill')) { $('leasePill').className = 'pill ok'; $('leasePill').textContent = 'resource=' + String(d.resource || ''); }
+
+    var h = '';
+    for (i = 0; i < stats.length; i++) {
+      s = stats[i];
+      var acq = s.acquired === true;
+      h += '<tr class="' + (numOr(s.rejectedWrites, 0) > 0 ? 'row-bad' : (acq ? 'row-ok' : '')) + '">';
+      h += '<td><b>' + esc(s.owner) + '</b></td>';
+      h += '<td>' + (acq ? '<span class="tag green">抢到</span>' : '<span class="tag gray">失败</span>') + '</td>';
+      h += '<td class="mono">' + fmtInt(s.fencingToken) + '</td>';
+      h += '<td>' + (s.renewed === true ? '<span class="tag green">是</span>' : '<span class="tag gray">否</span>') + '</td>';
+      h += '<td>' + (s.released === true ? '<span class="tag green">是</span>' : '<span class="tag gray">否</span>') + '</td>';
+      h += '<td class="mono">' + (numOr(s.rejectedWrites, 0) > 0 ? '<span class="tag red">' + fmtInt(s.rejectedWrites) + '</span>' : '0') + '</td>';
+      h += '</tr>';
+    }
+    $('leaseTbody').innerHTML = h || '<tr><td class="empty" colspan="6">没有 owner</td></tr>';
+
+    if (!tl.length) {
+      $('leaseTimeline').innerHTML = '<div class="empty-box"><span class="big">▤</span>没有时间线</div>';
+    } else {
+      h = '';
+      for (i = 0; i < tl.length; i++) {
+        t = tl[i];
+        var cls = (t.ok === true) ? 'ok' : ((t.ok === false) ? 'bad' : 'info');
+        var mark = (t.ok === true) ? '✓' : ((t.ok === false) ? '✗' : '·');
+        h += '<div class="tl-item ' + cls + '"><div class="tl-no">' + (i + 1) + '</div>';
+        h += '<div class="tl-main"><div class="tl-phase">' + esc(t.phase) + ' · ' + esc(t.owner) + '</div>';
+        h += '<div class="tl-note">' + rich(t.note) + '</div></div>';
+        h += '<div class="tl-meta">' + mark + '</div></div>';
+      }
+      $('leaseTimeline').innerHTML = h;
+    }
+    if ($('leaseTlPill')) $('leaseTlPill').textContent = tl.length + ' 步';
+    $('leaseNoFencing').innerHTML = '<div class="conclusion">' + rich(d.noFencingNote) + '</div>';
+    $('leaseConclusion').innerHTML = '<div class="summary">' + rich(d.conclusion) + '</div>';
+  }
+  function runLease() {
+    var btn = $('btnLeaseRun');
+    setBusy(btn, true, '演绎中…');
+    return postJson(URL.lease, {
+      resource: $('leaseRes') ? String($('leaseRes').value).replace(/^\s+|\s+$/g, '') : 'cron-settle',
+      owners: numOr($('leaseOwners') && $('leaseOwners').value, 3),
+      ttlMs: numOr($('leaseTtl') && $('leaseTtl').value, 3000)
+    }).then(function (d) {
+      renderLease(d);
+      toast('时间线共 ' + (d.timeline ? d.timeline.length : 0) + ' 步，僵尸写入被拒 ' +
+        fmtInt(d.ownerStats && d.ownerStats[0] ? d.ownerStats[0].rejectedWrites : 0) + ' 次', 'ok');
+    }, function (err) {
+      toastErr(err, '租约实验');
+      if ($('leasePill')) { $('leasePill').className = 'pill err'; $('leasePill').textContent = '失败'; }
+    }).then(function () { setBusy(btn, false); });
+  }
+
+  // ================= 8. 实验 3：最终一致 =================
+  function statusTag(s) {
+    var v = String(s || '');
+    if (v === 'SUCCESS') return '<span class="tag green">SUCCESS</span>';
+    if (v === 'FAILED') return '<span class="tag red">FAILED</span>';
+    if (v === 'PENDING' || v === 'PENDING_RETRY') return '<span class="tag amber">' + esc(v) + '</span>';
+    if (v === 'CONFIRMED') return '<span class="tag green">CONFIRMED</span>';
+    if (v === 'COMPENSATED') return '<span class="tag amber">COMPENSATED</span>';
+    return '<span class="tag gray">' + esc(v || '—') + '</span>';
+  }
+  function renderEventual(d) {
+    var steps = d.steps || [], comps = d.compensations || [], i, s, c;
+    if ($('txFinal')) $('txFinal').innerHTML = statusTag(d.finalStatus);
+    if ($('txCost')) $('txCost').innerHTML = esc(fmtInt(d.costMs)) + '<span class="u">ms</span>';
+    if ($('txComp')) $('txComp').innerHTML = esc(fmtInt(comps.length)) + '<span class="u">个</span>';
+    if ($('txReplay')) $('txReplay').innerHTML = d.replayed === true ? '<span class="tag amber">回放</span>' : '<span class="tag green">首次</span>';
+    if ($('txPill')) { $('txPill').className = 'pill ok'; $('txPill').textContent = 'txId=' + String(d.txId || ''); }
+
+    var h = '';
+    for (i = 0; i < steps.length; i++) {
+      s = steps[i];
+      h += '<tr class="' + (String(s.status) === 'FAILED' ? 'row-bad' : (String(s.status) === 'SUCCESS' ? 'row-ok' : '')) + '">';
+      h += '<td class="mono">' + (i + 1) + '</td><td><b>' + esc(s.name) + '</b></td><td class="mono">' + esc(s.service) + '</td>';
+      h += '<td>' + statusTag(s.status) + '</td><td class="mono">' + fmtMs(s.costMs) + '</td>';
+      h += '<td class="wrap">' + rich(s.note) + '</td></tr>';
+    }
+    $('txTbody').innerHTML = h || '<tr><td class="empty" colspan="6">没有步骤</td></tr>';
+
+    if (!comps.length) {
+      $('txCompTbody').innerHTML = '<tr><td class="empty" colspan="6">这一次没有补偿动作（两个步骤都成功了）</td></tr>';
+    } else {
+      h = '';
+      for (i = 0; i < comps.length; i++) {
+        c = comps[i];
+        var when = numOr(c.queueScore, 0) > 0 ? fmtClock(new Date(numOr(c.queueScore, 0))) : '—';
+        h += '<tr class="row-bad"><td><b>' + esc(c.step) + '</b></td><td class="mono">' + esc(c.action) + '</td>';
+        h += '<td>' + statusTag(c.status) + '</td><td class="mono">' + fmtInt(c.retries) + '</td>';
+        h += '<td class="mono">' + esc(when) + '</td><td class="wrap">' + rich(c.note) + '</td></tr>';
+      }
+      $('txCompTbody').innerHTML = h;
+    }
+    if ($('txCompPill')) $('txCompPill').textContent = comps.length + ' 条';
+    $('txConclusion').innerHTML = '<div class="conclusion">' + rich(d.conclusion) + '</div>';
+  }
+  function runEventual() {
+    var btn = $('btnTxRun');
+    setBusy(btn, true, '执行中…');
+    return postJson(URL.eventual, {
+      txId: $('txId') ? String($('txId').value).replace(/^\s+|\s+$/g, '') : '',
+      failSecondStep: ($('txFail') && $('txFail').value) === 'true'
+    }).then(function (d) {
+      renderEventual(d);
+      toast('事务 ' + String(d.txId) + ' 最终状态 ' + String(d.finalStatus) +
+        (d.replayed ? '（幂等回放）' : ''), String(d.finalStatus) === 'CONFIRMED' ? 'ok' : 'info');
+    }, function (err) {
+      toastErr(err, '最终一致实验');
+      if ($('txPill')) { $('txPill').className = 'pill err'; $('txPill').textContent = '失败'; }
+    }).then(function () { setBusy(btn, false); });
+  }
+
+  // ================= 9. 实验 4：重试与熔断 =================
+  function renderRetry(d) {
+    var a = d.a || {}, b = d.b || {}, c = d.c || {};
+    if ($('retryPill')) { $('retryPill').className = 'pill ok'; $('retryPill').textContent = '失败率 ' + pct(numOr(d.failRate, 0) * 100); }
+    // 横向柱：长度按成功率，A 红色（对照组），B/C 绿
+    var rows = [
+      { k: 'A 不重试', sub: 'successRate', v: numOr(a.successRate, 0), cls: 'bad' },
+      { k: 'B 固定重试 3 次', sub: 'attempts=' + fmtInt(b.totalAttempts), v: numOr(b.successRate, 0), cls: 'warn' },
+      { k: 'C 指数退避+抖动', sub: 'attempts=' + fmtInt(c.totalAttempts), v: numOr(c.successRate, 0), cls: '' }
+    ];
+    var h = '', i, r;
+    for (i = 0; i < rows.length; i++) {
+      r = rows[i];
+      var w = Math.max(2, Math.round(r.v));
+      h += '<div class="cmp-row"><div class="cmp-label">' + esc(r.k) + '<span class="mono">' + esc(r.sub) + '</span></div>' +
+        '<div class="cmp-track"><div class="cmp-fill ' + r.cls + '" style="width:' + w + '%"></div></div>' +
+        '<div class="cmp-val">' + pct(r.v) + '</div></div>';
+    }
+    h += '<p class="form-tip">柱长就是成功率。A 大约等于 1 − 失败率；B/C 都把它抬到 96% 以上，代价是总尝试次数变多——' +
+      '重试本质上是<b>拿下游的容量换上游的成功率</b>。</p>';
+    $('retryBars').innerHTML = h;
+
+    var detail = [
+      { s: a, title: 'A · 不重试' }, { s: b, title: 'B · 固定间隔重试 ' + fmtInt(numOr(d.maxAttempts, 3)) + ' 次' },
+      { s: c, title: 'C · 指数退避 + 抖动' }
+    ];
+    h = '';
+    for (i = 0; i < detail.length; i++) {
+      var sd = detail[i].s;
+      h += '<tr class="' + (i === 0 ? 'row-bad' : '') + '"><td><b>' + esc(detail[i].title) + '</b></td>';
+      h += '<td class="mono"><b>' + pct(sd.successRate) + '</b></td>';
+      h += '<td class="mono">' + fmtInt(sd.totalAttempts) + '</td>';
+      h += '<td class="mono">' + fmtMs(sd.avgLatencyMs) + '</td>';
+      h += '<td class="mono">' + fmtMs(sd.maxLatencyMs) + '</td>';
+      h += '<td class="wrap">' + rich(sd.note) + '</td></tr>';
+    }
+    $('retryTbody').innerHTML = h;
+    var extra = '';
+    if (d.timeoutNote) extra += '<div class="conclusion">' + rich(d.timeoutNote) + '</div>';
+    if (d.retrySafetyNote) extra += '<div class="conclusion" style="margin-top:8px">' + rich(d.retrySafetyNote) + '</div>';
+    extra += '<div class="summary">' + rich(d.conclusion) + '</div>';
+    $('retryConclusion').innerHTML = extra;
+  }
+  function runRetry() {
+    var btn = $('btnRetryRun');
+    setBusy(btn, true, '跑 3 组…');
+    return postJson(URL.retry, {
+      totalCalls: numOr($('retryCalls') && $('retryCalls').value, 500),
+      failRate: numOr($('retryFail') && $('retryFail').value, 0.3)
+    }).then(function (d) {
+      renderRetry(d);
+      toast('A ' + pct(d.a && d.a.successRate) + ' → C ' + pct(d.c && d.c.successRate), 'ok');
+    }, function (err) {
+      toastErr(err, '重试实验');
+      if ($('retryPill')) { $('retryPill').className = 'pill err'; $('retryPill').textContent = '失败'; }
+    }).then(function () { setBusy(btn, false); });
+  }
+  function stateTone(st) {
+    var v = String(st || '');
+    if (v === 'CLOSED') return 'tag green';
+    if (v === 'OPEN') return 'tag red';
+    if (v === 'HALF_OPEN') return 'tag amber';
+    return 'tag gray';
+  }
+  function renderCircuit(d) {
+    var tl = d.timeline || [], i, t;
+    if ($('cbFinal')) $('cbFinal').innerHTML = '<span class="' + stateTone(d.finalState) + '" style="font-size:13px">' + esc(d.finalState) + '</span>';
+    if ($('cbAllowed')) $('cbAllowed').innerHTML = esc(fmtInt(d.allowed)) + '<span class="u">次</span>';
+    if ($('cbBlocked')) $('cbBlocked').innerHTML = esc(fmtInt(d.blocked)) + '<span class="u">次</span>';
+    if ($('cbSf')) $('cbSf').innerHTML = fmtInt(d.success) + ' / ' + fmtInt(d.failed);
+    if ($('cbPill')) { $('cbPill').className = 'pill ok'; $('cbPill').textContent = 'mode=' + String(d.mode || ''); }
+
+    if (!tl.length) {
+      $('cbTimeline').innerHTML = '<div class="empty-box"><span class="big">◎</span>没有时间线</div>';
+      return;
+    }
+    var h = '';
+    for (i = 0; i < tl.length; i++) {
+      t = tl[i];
+      var bad = (t.ok === false);
+      h += '<div class="tl-item ' + (bad ? 'bad' : 'ok') + '"><div class="tl-no">' + (i + 1) + '</div>';
+      h += '<div class="tl-main"><div class="tl-phase">' + esc(t.stateBefore) + ' → ' + esc(t.stateAfter) +
+        ' <span class="' + stateTone(t.stateAfter) + '">' + esc(t.stateAfter) + '</span></div>';
+      h += '<div class="tl-note">' + esc(t.action) + (t.transition ? '　·　' + esc(t.transition) : '') + '</div></div>';
+      h += '<div class="tl-meta">' + (bad ? '✗' : '✓') + '</div></div>';
+    }
+    $('cbTimeline').innerHTML = h;
+    var note = '';
+    if (d.stateNote) note += '<div class="summary">' + rich(d.stateNote) + '</div>';
+    if (d.conclusion) note += '<div class="conclusion">' + rich(d.conclusion) + '</div>';
+    $('cbTimeline').innerHTML = h + note;
+  }
+  function runCircuit() {
+    var btn = $('btnCircuitRun');
+    setBusy(btn, true, '演示中…');
+    return postJson(URL.circuit, { mode: ($('circuitMode') && $('circuitMode').value) || 'flaky' }).then(function (d) {
+      renderCircuit(d);
+      toast('熔断演示完成：最终状态 ' + String(d.finalState) + '，快速失败 ' + fmtInt(d.blocked) + ' 次', 'ok');
+    }, function (err) {
+      toastErr(err, '熔断演示');
+      if ($('cbPill')) { $('cbPill').className = 'pill err'; $('cbPill').textContent = '失败'; }
+    }).then(function () { setBusy(btn, false); });
+  }
+
+  // ================= 10. 实验 5：服务发现 =================
+  function healthyTag(ok) {
+    return ok ? '<span class="tag green">healthy</span>' : '<span class="tag red">unhealthy</span>';
+  }
+  function loadServices(manual) {
+    var btn = $('btnDiscRefresh');
+    if (manual) setBusy(btn, true, '刷新中…');
+    if ($('discPill')) { $('discPill').className = 'pill'; $('discPill').textContent = '加载中'; }
+    return getJson(URL.discServices).then(function (d) {
+      var list = d.services || [], i, j, s, inst, h = '';
+      // 空列表有两种截然不同的原因：注册中心连不上（网络/进程问题），
+      // 或者连上了但确实没人注册（业务/配置问题）。两者的排查方向相反，必须分开显示。
+      var reachable = d.registryReachable !== false && d.available !== false;
+      if ($('discPill')) {
+        $('discPill').className = reachable ? 'pill ok' : 'pill err';
+        $('discPill').textContent = !reachable ? '注册中心连不上'
+          : (fmtInt(d.totalServices || list.length) + ' 个服务');
+      }
+      if (!list.length) {
+        $('discTbody').innerHTML = '<tr><td class="empty" colspan="6">' + (reachable
+          ? '连上了 ' + esc(d.nacosServerAddr || 'Nacos') + '，但它里面一个服务都没有（检查注册开关 / namespace / group）'
+          : '注册中心连不上 ' + esc(d.nacosServerAddr || 'Nacos') + '，服务列表读出来是空的——注意这跟「真的没有服务」在返回值上完全一样') + '</td></tr>';
+      } else {
+        for (i = 0; i < list.length; i++) {
+          s = list[i];
+          var arr = s.instances || [];
+          var span = arr.length || 1;
+          if (!arr.length) {
+            h += '<tr><td><b>' + esc(s.serviceId) + '</b></td><td class="mono">0</td><td class="mono">—</td>' +
+              '<td><span class="tag gray">无实例</span></td><td class="mono">—</td><td class="mono">—</td></tr>';
+            continue;
+          }
+          for (j = 0; j < arr.length; j++) {
+            inst = arr[j];
+            h += '<tr>';
+            if (j === 0) {
+              h += '<td rowspan="' + span + '" style="vertical-align:top"><b>' + esc(s.serviceId) + '</b>' +
+                '<div class="muted mono">healthy ' + fmtInt(s.healthyCount) + '/' + fmtInt(s.instanceCount) + '</div></td>';
+              h += '<td rowspan="' + span + '" class="mono" style="vertical-align:top">' + fmtInt(s.instanceCount) + '</td>';
+            }
+            h += '<td class="mono"><b>' + esc(inst.host) + ':' + fmtInt(inst.port) + '</b></td>';
+            h += '<td>' + healthyTag(inst.healthy) + '</td>';
+            h += '<td class="mono">' + esc((inst.metadata && inst.metadata['nacos.cluster']) || '—') + '</td>';
+            h += '<td class="mono">' + esc((inst.metadata && inst.metadata['nacos.weight']) || '—') + '</td>';
+            h += '</tr>';
+          }
+        }
+        $('discTbody').innerHTML = h;
+      }
+      if ($('discNote')) $('discNote').innerHTML = '<p class="form-tip">' + rich(d.note || '') + '</p>';
+      state.discLoaded = true;
+      return d;
+    }, function (err) {
+      $('discTbody').innerHTML = '<tr><td class="empty" colspan="6">× ' + esc(err && err.message ? err.message : '请求失败') + '</td></tr>';
+      if ($('discPill')) { $('discPill').className = 'pill err'; $('discPill').textContent = '失败'; }
+      if ($('discNote')) $('discNote').innerHTML = '<p class="form-tip">拿不到注册中心的数据。Nacos 没启动时这种情况很常见，但注意：<b>已在运行的服务之间仍能用本地缓存互相调用</b>，这正是客户端缓存的价值。</p>';
+      if (manual) toastErr(err, '服务列表');
+      return null;
+    }).then(function (r) { if (manual) setBusy(btn, false); return r; });
+  }
+  function loadInstances() {
+    var sid = $('discSid') ? String($('discSid').value).replace(/^\s+|\s+$/g, '') : '';
+    if (!sid) { toast('请先填服务名', 'err'); return Promise.resolve(); }
+    var btn = $('btnDiscInstances');
+    setBusy(btn, true, '查询中…');
+    return getJson(URL.discInstances + '?serviceId=' + encodeURIComponent(sid)).then(function (d) {
+      var list = d.instances || [], i, inst, h = '';
+      for (i = 0; i < list.length; i++) {
+        inst = list[i];
+        h += '<tr><td class="mono wrap">' + esc(inst.instanceId) + '</td><td class="mono">' + esc(inst.host) +
+          '</td><td class="mono">' + fmtInt(inst.port) + '</td><td class="mono wrap">' + esc(inst.uri) + '</td>' +
+          '<td>' + healthyTag(inst.healthy) + '</td><td class="mono">' + esc(String(inst.secure)) + '</td></tr>';
+      }
+      $('discInstTbody').innerHTML = h || '<tr><td class="empty" colspan="6">这个服务下没有实例</td></tr>';
+      if ($('discInstPill')) $('discInstPill').textContent = list.length + ' 个';
+      toast('服务 ' + sid + ' 有 ' + list.length + ' 个实例', list.length ? 'ok' : 'info');
+    }, function (err) {
+      $('discInstTbody').innerHTML = '<tr><td class="empty" colspan="6">× ' + esc(err && err.message ? err.message : '请求失败') + '</td></tr>';
+      toastErr(err, '实例查询');
+    }).then(function () { setBusy(btn, false); });
+  }
+  function doPick() {
+    var sid = $('discSid') ? String($('discSid').value).replace(/^\s+|\s+$/g, '') : '';
+    if (!sid) { toast('请先填服务名', 'err'); return Promise.resolve(); }
+    var btn = $('btnDiscPick');
+    setBusy(btn, true, '选择中…');
+    return postJson(URL.discPick + '?serviceId=' + encodeURIComponent(sid)).then(function (d) {
+      if ($('discPickPill')) {
+        $('discPickPill').className = d.picked ? 'pill ok' : 'pill err';
+        $('discPickPill').textContent = d.picked ? '已选中' : '无可用实例';
+      }
+      var h = '<div class="kv-grid" style="margin-bottom:10px">';
+      h += '<div class="kv-i"><div class="k">选中 host:port</div><div class="v mono">' + esc((d.host || '—') + ':' + fmtInt(numOr(d.port, 0))) + '</div></div>';
+      h += '<div class="kv-i"><div class="k">耗时</div><div class="v mono">' + fmtMs(d.costMs) + '</div></div>';
+      h += '<div class="kv-i"><div class="k">lb:// URI</div><div class="v mono">' + esc(d.lbUri || '—') + '</div></div>';
+      h += '<div class="kv-i"><div class="k">还原成真实 URI</div><div class="v mono">' + esc(d.reconstructedUri || '—') + '</div></div>';
+      h += '</div>';
+      // 还原结果仍带 lb:// 前缀时，必须解释一句，否则看起来像"没还原成功"的 bug
+      if (d.reconstructedNote) h += '<div class="conclusion" style="margin-top:0;margin-bottom:10px">' + rich(d.reconstructedNote) + '</div>';
+      h += '<div class="kv-grid"><div class="kv-i" style="grid-column:1/-1"><div class="k">instanceId</div><div class="v mono">' + esc(d.instanceId || '—') + '</div></div></div>';
+      if (d.why) h += '<div class="summary">' + rich(d.why) + '</div>';
+      if (d.note) h += '<div class="conclusion">' + rich(d.note) + '</div>';
+      $('discPickBody').innerHTML = h;
+      toast(d.picked ? ('选中 ' + String(d.host) + ':' + String(d.port)) : '没有可用实例', d.picked ? 'ok' : 'err');
+    }, function (err) {
+      $('discPickBody').innerHTML = '<div class="empty-box">× ' + esc(err && err.message ? err.message : '请求失败') + '</div>';
+      toastErr(err, '负载均衡选择');
+    }).then(function () { setBusy(btn, false); });
+  }
+
+  // ================= 11. 实验 6：分布式 ID =================
+  function idCardHtml(title, tone, sc, extra) {
+    var r = sc || {};
+    var sample = r.sample || [];
+    var h = '<div class="scheme ' + tone + '">';
+    h += '<div class="scheme-head"><span class="scheme-name">' + esc(r.scheme || '?') + ' · ' + esc(r.title || title) + '</span></div>';
+    h += '<div class="scheme-sub">' + esc(numOr(r.bits, 0)) + ' 位 · ' + esc(r.ordered ? '有序' : '无序') + '</div>';
+    h += '<div class="scheme-grid2">';
+    h += '<div class="mini"><div class="k">唯一数 uniqueCount</div><div class="v">' + fmtInt(r.uniqueCount) + '<small>个</small></div></div>';
+    // 雪花的 QPS 有一项可信度标记：毫秒计时器在 1~3ms 量级下分辨率不够，
+    // 算出来的值会冲过 409.6 万/秒的物理上限。后端命中这种情况时给的是"上限"而不是实测值，
+    // 页面上必须把这一点标出来，否则用户会以为自己机器发了 500 万 ID/秒。
+    var qpsNote = (r.qpsReliable === false) ? '<small title="受计时精度限制，显示理论上限"> 上限</small>' : '<small>/s</small>';
+    h += '<div class="mini"><div class="k">QPS</div><div class="v">' + fmtInt(r.qps) + qpsNote + '</div></div>';
+    h += '</div>';
+    h += '<div style="margin-top:8px;font-size:11.5px;color:var(--muted)">样本（前 3 个）</div>';
+    var i;
+    for (i = 0; i < Math.min(3, sample.length); i++) {
+      h += '<div class="mono" style="padding:2px 0;word-break:break-all">' + esc(String(sample[i])) + '</div>';
+    }
+    if (!sample.length) h += '<div class="mono muted">—</div>';
+    if (extra) h += '<div class="scheme-foot">' + extra + '</div>';
+    h += '</div>';
+    return h;
+  }
+  function renderIdResults(res) {
+    var h = '';
+    h += idCardHtml('UUID', 'bad', res.uuid, res.uuidNote ? rich(res.uuidNote) : '');
+    h += idCardHtml('Redis INCR', 'mid', res.redis, res.redisNote ? rich(res.redisNote) : '');
+    h += idCardHtml('雪花', 'good', res.snow, res.snowNote ? rich(res.snowNote) : '');
+    $('idCards').innerHTML = h;
+
+    // 雪花的真实位分布信息（epoch / workerId / 回拨计数）
+    var snow = res.snow || {};
+    var all = snow.all || res.all || {};
+    var bitsNote = '';
+    if (all.epochHuman || snow.epoch) {
+      bitsNote += '<div class="kv-grid" style="margin-top:10px">';
+      bitsNote += '<div class="kv-i"><div class="k">epoch</div><div class="v mono">' + esc(all.epochHuman || String(snow.epoch)) + '</div></div>';
+      bitsNote += '<div class="kv-i"><div class="k">workerId（本次）</div><div class="v mono">' + esc(fmtInt(snow.workerId)) + ' / 1023</div></div>';
+      bitsNote += '<div class="kv-i"><div class="k">单机上限</div><div class="v mono">4096 / ms</div></div>';
+      bitsNote += '<div class="kv-i"><div class="k">可用年限</div><div class="v mono">' + esc(fmtInt(all.lifespanYears)) + ' 年</div></div>';
+      bitsNote += '</div>';
+    }
+    if (snow.note) bitsNote += '<div class="summary">' + rich(snow.note) + '</div>';
+    if (snow.rollbackNote) bitsNote += '<div class="conclusion">' + rich(snow.rollbackNote) + '</div>';
+    $('idBitsNote').innerHTML = bitsNote || '跑一次雪花之后，这里会显示本次使用的 epoch、workerId 和回拨检测计数。';
+
+    // 三方案对照表
+    var rows = [
+      { r: res.uuid, name: 'A · UUID' },
+      { r: res.redis, name: 'B · Redis INCR' },
+      { r: res.snow, name: 'C · 雪花' }
+    ];
+    h = '';
+    var i, r, first, last;
+    for (i = 0; i < rows.length; i++) {
+      r = rows[i].r;
+      if (!r) continue;
+      var sample = r.sample || [];
+      first = sample.length ? String(sample[0]) : '—';
+      last = sample.length ? String(sample[sample.length - 1]) : '—';
+      if (r.scheme === 'C') { first = first + ' … ' + last; }
+      else if (r.scheme === 'A') { first = first + ' … ' + last; }
+      else { first = (r.firstId !== undefined ? String(r.firstId) : first) + ' → ' + (r.lastId !== undefined ? String(r.lastId) : last); }
+      h += '<tr class="' + (r.scheme === 'A' ? 'row-bad' : '') + '"><td><b>' + esc(rows[i].name) + '</b></td>';
+      h += '<td class="mono">' + fmtInt(r.uniqueCount) + '</td>';
+      h += '<td>' + (r.ordered ? '<span class="tag green">有序</span>' : '<span class="tag amber">无序</span>') + '</td>';
+      h += '<td class="mono">' + fmtInt(r.bits) + '</td>';
+      h += '<td class="mono">' + fmtInt(r.qps) + (r.qpsReliable === false ? '<span class="tag gray">上限</span>' : '') + '</td>';
+      h += '<td class="mono wrap">' + esc(first) + '</td>';
+      h += '<td class="wrap">' + rich(r.note) + '</td></tr>';
+    }
+    $('idTbody').innerHTML = h || '<tr><td class="empty" colspan="7">没有数据</td></tr>';
+    $('idConclusion').innerHTML = res.conclusion ? '<div class="conclusion">' + rich(res.conclusion) + '</div>' : '<span class="muted">待运行</span>';
+  }
+  function runOneId(type, count) {
+    return postJson(URL.id, { type: type, count: count }).then(function (d) {
+      return (d && d.result) ? d.result : null;
+    });
+  }
+  function runAllIds() {
+    var btn = $('btnIdRun');
+    var count = Math.max(1, Math.min(100000, numOr($('idCount') && $('idCount').value, 10000)));
+    var only = ($('idType') && $('idType').value) || 'snowflake';
+    setBusy(btn, true, '生成中…');
+    $('idCards').innerHTML = '<div class="empty-box" style="grid-column:1/-1"><span class="big">#</span>正在生成 ' + fmtInt(count) + ' 个 ID × 3 种方案…</div>';
+    var res = { uuid: null, redis: null, snow: null };
+    // 顺序执行：Redis INCR 是串行往返，并发跑只会让 QPS 数字失真
+    return getJson(URL.state).then(function (d) {
+      res.all = null; return d;
+    }, function () { return null; }).then(function () {
+      return runOneId('uuid', count).then(function (r) { res.uuid = r; }, function (e) { toastErr(e, 'UUID'); });
+    }).then(function () {
+      return runOneId('redis', count).then(function (r) { res.redis = r; }, function (e) { toastErr(e, 'Redis INCR'); });
+    }).then(function () {
+      return runOneId('snowflake', count).then(function (r) { res.snow = r; }, function (e) { toastErr(e, '雪花'); });
+    }).then(function () {
+      var any = res.uuid || res.redis || res.snow;
+      if (!any) { $('idCards').innerHTML = emptyHtml('三种方案都失败了，检查服务是否启动'); return; }
+      res.conclusion = (res.snow && res.snow.all) ? null : null;
+      renderIdResults(res);
+      var firstRes = res.snow || res.uuid || res.redis;
+      res.all = firstRes.all;
+      if (res.snow && res.snow.all) res.all = res.snow.all;
+      renderIdResults(res);
+      toast('生成完成：UUID ' + fmtInt(res.uuid && res.uuid.uniqueCount) + ' / Redis ' +
+        fmtInt(res.redis && res.redis.uniqueCount) + ' / 雪花 ' + fmtInt(res.snow && res.snow.uniqueCount), 'ok');
+      // 结论以雪花的为主（它把三者的取舍都写在里面），没有雪花就用任意一个
+      var concl = (res.snow && res.snow.conclusion) || (res.uuid && res.uuid.conclusion) || (res.redis && res.redis.conclusion);
+      if (concl) $('idConclusion').innerHTML = '<div class="conclusion">' + rich(concl) + '</div>';
+      if (only) { /* 记录一下用户选的主方案，不影响对照结果 */ }
+    }).then(function () { setBusy(btn, false); });
+  }
+
+  // ================= 12. 清库 =================
+  function doReset() {
+    var btn = $('btnReset');
+    setBusy(btn, true, '清理中…');
+    return postJson(URL.reset, {}).then(function (d) {
+      var n = numOr(d && d.deletedKeys, 0);
+      toast('已清空本模块 key，共 ' + fmtInt(n) + ' 个', 'ok');
+      state.discLoaded = false;
+      if (state.view === 'discovery') loadServices(false);
+    }, function (err) {
+      toastErr(err, '清库');
+    }).then(function () { setBusy(btn, false); });
+  }
+
+  // ================= 13. 事件绑定与启动 =================
+  function bindEvents() {
+    var navs = document.querySelectorAll('.sidenav .nav-item'), i;
+    for (i = 0; i < navs.length; i++) {
+      navs[i].addEventListener('click', function () { goView(this.getAttribute('data-view')); });
+    }
+    if ($('btnIdemRun')) $('btnIdemRun').addEventListener('click', runIdem);
+    if ($('btnLeaseRun')) $('btnLeaseRun').addEventListener('click', runLease);
+    if ($('btnTxRun')) $('btnTxRun').addEventListener('click', runEventual);
+    if ($('btnRetryRun')) $('btnRetryRun').addEventListener('click', runRetry);
+    if ($('btnCircuitRun')) $('btnCircuitRun').addEventListener('click', runCircuit);
+    if ($('btnDiscRefresh')) $('btnDiscRefresh').addEventListener('click', function () { loadServices(true); });
+    if ($('btnDiscInstances')) $('btnDiscInstances').addEventListener('click', loadInstances);
+    if ($('btnDiscPick')) $('btnDiscPick').addEventListener('click', doPick);
+    if ($('btnIdRun')) $('btnIdRun').addEventListener('click', runAllIds);
+    if ($('btnReset')) $('btnReset').addEventListener('click', doReset);
+    // 回车即提交：省掉鼠标点按钮的动作
+    var enterMap = {
+      idemReqId: runIdem, leaseRes: runLease, txId: runEventual, discSid: loadInstances
+    };
+    var key, el;
+    for (key in enterMap) {
+      if (!enterMap.hasOwnProperty(key)) continue;
+      el = $(key);
+      if (el && el.addEventListener) {
+        (function (fn) {
+          el.addEventListener('keydown', function (ev) {
+            if (ev.key === 'Enter' || ev.keyCode === 13) { ev.preventDefault(); fn(); }
+          });
+        })(enterMap[key]);
+      }
+    }
+  }
+  function boot() {
+    bindEvents();
+    setOnline(false);
+    refreshState(false).then(function (ok) { if (ok) toast('已连接 lab-distributed', 'ok'); });
+    schedulePoll();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
+})();
+</script>
+</body>
+</html>

@@ -1,12 +1,12 @@
-# 从单体到微服务：integrated-cloud 全链路学习手册
+# 从单体到微服务：microservice-lab 全链路学习手册
 
-> 这份文档是**贯穿式**的：从改造前的单体原貌开始，一路走到今天跑的 6 个服务 + 1 个公共库。
+> 这份文档是**贯穿式**的：从改造前的单体原貌开始，一路走到今天的 13 个模块（platform 2 个 + app 2 个 + lab 9 个）。
 > 每一节都回答三个问题：**原来是什么样 → 为什么这样改 → 改完怎么验**。
 >
 > - 面向读者：接手这套代码的人、准备在面试里讲这套架构的人、想照着做一次单体拆微服务的人。
 > - 配套文档：[README.md](../README.md) 是**操作手册**（怎么装、怎么起、怎么调），本文是**理解手册**（为什么是这样）。
 > - 所有行号、类名、SQL 片段都来自当前工作区实物，可直接对照阅读。
-> - 代码规模基线：**92 个 Java 文件 / 14482 行**，其中 6 个测试类 / **41 个用例**。
+> - 代码规模基线：**181 个 Java 文件 / 33420 行**，其中 6 个测试类 / **41 个用例**。
 
 ---
 
@@ -16,19 +16,25 @@
 - [第 1 章 起点：改造前的单体原貌](#第-1-章-起点改造前的单体原貌)
 - [第 2 章 拆分决策：为什么是 6+1](#第-2-章-拆分决策为什么是-61)
 - [第 3 章 工程底座：父 POM 与依赖治理](#第-3-章-工程底座父-pom-与依赖治理)
-- [第 4 章 integrated-common：两级缓存是核心资产](#第-4-章-integrated-common两级缓存是核心资产)
-- [第 5 章 integrated-gateway：入口与一个框架级坑](#第-5-章-integrated-gateway入口与一个框架级坑)
-- [第 6 章 integrated-yqt-service：一轻通集成](#第-6-章-integrated-yqt-service一轻通集成)
-- [第 7 章 integrated-masterdata-service：主数据落库](#第-7-章-integrated-masterdata-service主数据落库)
-- [第 8 章 integrated-ai-service：langchain4j 智能助手](#第-8-章-integrated-ai-servicelangchain4j-智能助手)
-- [第 9 章 integrated-auth-service：登录与 RBAC](#第-9-章-integrated-auth-service登录与-rbac)
-- [第 10 章 integrated-netty-service：一个专门用来学 Netty 的服务](#第-10-章-integrated-netty-service一个专门用来学-netty-的服务)
-- [第 11 章 数据层全景：MySQL / Redis / Caffeine 各管什么](#第-11-章-数据层全景mysql--redis--caffeine-各管什么)
-- [第 12 章 踩坑总账（按现象索引）](#第-12-章-踩坑总账按现象索引)
-- [第 13 章 怎么验证一套微服务真的通了](#第-13-章-怎么验证一套微服务真的通了)
-- [第 14 章 代码地图：按学习优先级排序](#第-14-章-代码地图按学习优先级排序)
-- [第 15 章 练习题与自测题](#第-15-章-练习题与自测题)
-- [第 16 章 术语表](#第-16-章-术语表)
+- [第 4 章 platform-common：两级缓存是核心资产](#第-4-章-platform-common两级缓存是核心资产)
+- [第 5 章 platform-gateway：入口与一个框架级坑](#第-5-章-platform-gateway入口与一个框架级坑)
+- [第 6 章 app-yqt：一轻通集成](#第-6-章-app-yqt一轻通集成)
+- [第 7 章 app-masterdata：主数据落库](#第-7-章-app-masterdata主数据落库)
+- [第 8 章 lab-ai：langchain4j 智能助手](#第-8-章-lab-ailangchain4j-智能助手)
+- [第 9 章 lab-auth：登录与 RBAC](#第-9-章-lab-auth登录与-rbac)
+- [第 10 章 lab-netty：一个专门用来学 Netty 的服务](#第-10-章-lab-netty一个专门用来学-netty-的服务)
+- [第 11 章 lab-redis：Redis 的四个"必须亲眼看见"](#第-11-章-lab-redisredis-的四个必须亲眼看见)
+- [第 12 章 lab-mq：用 Redis Stream 把消息队列的六个问题讲透](#第-12-章-lab-mq用-redis-stream-把消息队列的六个问题讲透)
+- [第 13 章 lab-distributed：分布式系统的六个老问题](#第-13-章-lab-distributed分布式系统的六个老问题)
+- [第 14 章 lab-web：HTTP 与 SSE 的六个真问题](#第-14-章-lab-webhttp-与-sse-的六个真问题)
+- [第 15 章 lab-spring：Spring 的六个"用错不报错"](#第-15-章-lab-springspring-的六个用错不报错)
+- [第 16 章 lab-ops：不用 actuator，手写一遍可观测](#第-16-章-lab-ops不用-actuator手写一遍可观测)
+- [第 17 章 数据层全景：MySQL / Redis / Caffeine 各管什么](#第-17-章-数据层全景mysql--redis--caffeine-各管什么)
+- [第 18 章 踩坑总账（按现象索引）](#第-18-章-踩坑总账按现象索引)
+- [第 19 章 怎么验证一套微服务真的通了](#第-19-章-怎么验证一套微服务真的通了)
+- [第 20 章 代码地图：按学习优先级排序](#第-20-章-代码地图按学习优先级排序)
+- [第 21 章 练习题与自测题](#第-21-章-练习题与自测题)
+- [第 22 章 术语表](#第-22-章-术语表)
 - [附录 A：一次完整的"从零启动"时间线](#附录-a一次完整的从零启动时间线)
 - [附录 B：这份文档与其它文档的分工](#附录-b这份文档与其它文档的分工)
 
@@ -40,45 +46,68 @@
 
 | 路线 | 顺序 | 耗时 | 适合谁 |
 | --- | --- | --- | --- |
-| **A. 快速上手** | 1 → 2 → 13 → 14 | 40 分钟 | 明天就要改一个接口的人 |
-| **B. 系统学习** | 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 → 9 → 10 → 11 → 12 → 13 | 5–6 小时 | 要维护整套系统的人 |
-| **C. 复盘/面试** | 2 → 4 → 8 → 9 → 12 → 15 | 2 小时 | 要讲清"为什么这么设计"的人 |
-| **D. 只学 Netty** | 10 → 13.9 → 15（第 27–32 题）| 1 小时 | 只想看 Netty 那部分的人 |
+| **A. 快速上手** | 1 → 2 → 19 → 20 | 40 分钟 | 明天就要改一个接口的人 |
+| **B. 系统学习** | 1 → 2 → 3 → 4 → 5 → 6 → 7 → 8 → 9 → 10 → 17 → 18 | 5–6 小时 | 要维护 platform + app 那 4 个服务的人 |
+| **C. 复盘/面试** | 2 → 4 → 8 → 9 → 18 → 21 | 2 小时 | 要讲清"为什么这么设计"的人 |
+| **D. 只学 Netty** | 10 → 19.9 → 21（第 27–32 题）| 1 小时 | 只想看 Netty 那部分的人 |
+| **E. 按 JD 补短板** | 2.1 的映射表 → 11–16 里缺的那几章 | 3–4 小时 | 准备面试、想补齐题库的人 |
+
+**E 路线怎么用**：第 2.1 节每张 lab 卡片都标了对应 JD 的第几条（①②③…）。
+先看自己想补哪条，直接跳到对应章节——六个 lab 章节彼此独立，可以按任意顺序读。
+
+| JD 条目 | 对应章节 |
+| --- | --- |
+| ② Spring Boot / Cloud、设计模式、源码阅读 | 第 3–5 章 + **第 15 章** |
+| ③ LLM 应用（Prompt / Tool Calling / 多轮会话） | **第 8 章** |
+| ⑤ MySQL / Redis（Cluster key 设计、Lua、Stream） | **第 11 章**、**第 12 章**、第 9 章 |
+| ⑥ 分布式 / HTTP-SSE / Java 并发 | **第 13 章**、**第 14 章** |
+| ⑦ Linux / Shell / 部署 / 日志与 APM | **第 16 章** |
+| ⑧ 契约与文档 | 第 1.1 节的契约表 + 第 9 章 |
 
 读之前先建立一个全局印象：
 
 ```
-                          浏览器
-                            │  http://localhost:8088
-                            ▼
-      ┌──────────────────────────────────────────┐
-      │  integrated-gateway               :8088  │
-      │  Spring Cloud Gateway (WebFlux)           │
-      │  ├─ 静态资源 /index.html、/rbac.html、      │
-      │  │            /netty.html                  │
-      │  ├─ / 、/demo、/rbac、/netty → 302 跳转     │
-      │  └─ 9 条 lb:// 路由 + lb 上下文预热         │
-      └──┬───────────┬───────────┬───────────┬────────────┐
-         │/demo/api  │/rest/ser  │/ai/**     │/auth/**    │/netty/**
-         │/yqt /mock │/api/mast  │           │            │
-         ▼           ▼           ▼           ▼            ▼
-  ┌────────────┐┌────────────┐┌──────────┐┌─────────────┐┌──────────────┐
-  │ yqt        ││ masterdata ││ ai       ││ auth        ││ netty        │
-  │ :8081      ││ :8082      ││ :8083    ││ :8084       ││ :8085        │
-  │ 待办/通知  ││ 单位/员工  ││ 工具调用 ││ 登录/RBAC   ││ 学习实验台   │
-  │ 预警/回调  ││ 任职接收   ││ 会话记忆 ││ 会话/权限   ││ :9099 :9098  │
-  └─────┬──────┘└─────┬──────┘└────┬─────┘└──────┬──────┘└──────┬───────┘
-        │             │            │             │              │
-        └─────────────┴─────┬──────┴─────────────┴──────────────┘
-                            ▼
-       ┌──────────────┐ ┌──────────────┐ ┌───────────────┐
-       │ MySQL 8.0    │ │ Redis 5      │ │ Nacos 2.3.2   │
-       │ 分库三套      │ │ 缓存/token/  │ │ 注册中心 :8848 │
-       │ 3+5+6 张表    │ │ 会话/广播     │ │               │
-       └──────────────┘ └──────────────┘ └───────────────┘
+                                 浏览器
+                                    │  http://localhost:8088
+                                    ▼
+        ┌────────────────────────────────────────────────────────┐
+        │   platform-gateway                          :8088     │
+        │   Spring Cloud Gateway (WebFlux)                       │
+        │   ├─ 静态资源 10 张页：/home.html /index.html /rbac.html │
+        │   │   /netty.html /redis.html /mq.html /dist.html       │
+        │   │   /web.html /spring.html /ops.html                  │
+        │   ├─ 短路径 / 、/demo、/rbac、/netty、/redis… → 302       │
+        │   ├─ 18 条 lb:// 路由                                    │
+        │   └─ lb 上下文预热（LoadBalancerWarmup, phase=MAX-2）     │
+        └──┬────────┬────────┬────────┬────────┬────────┬─────────┘
+           │        │        │        │        │        │
+    ┌──────┴──┐┌────┴────┐┌──┴────┐┌──┴────┐┌──┴────┐┌──┴────────┐
+    │ app 层  ││ app 层  ││ lab 层 ││ lab 层 ││ lab 层 ││ lab 层     │
+    └─────────┘└─────────┘└────────┘└────────┘└────────┘└───────────┘
 
-  ai-service ──▶ Ollama qwen2.5:1.5b :11434（仅 provider=local 时需要）
-  netty-service 的 :9098/:9099 是裸 TCP，网关转发不了，只能直连（见第 10 章）
+  app 层（真实业务，对外契约不能动）
+   ┌──────────────────────┐ ┌──────────────────────┐
+   │ app-yqt       :8081  │ │ app-masterdata :8082 │
+   │ 待办/通知/预警/回调   │ │ 单位/员工/任职接收    │
+   │ 账号映射、token 共享  │ │ 号段 ID、ORGSEQ 回填  │
+   └──────────┬───────────┘ └──────────┬───────────┘
+              │                        │
+  lab 层（学习台，每章一个知识点）
+   :8181 lab-auth (RBAC)      :8182 lab-ai (langchain4j)
+   :8183 lab-netty            :8184 lab-redis
+      └ 裸 TCP :9199 blocking / :9198 offloaded（网关转不了）
+   :8185 lab-mq               :8186 lab-distributed
+   :8187 lab-web (SSE)        :8188 lab-spring
+   :8189 lab-ops
+
+              ┌──────────────┐ ┌──────────────┐ ┌───────────────┐
+              │ MySQL 8.0    │ │ Redis 5      │ │ Nacos 2.3.2   │
+              │ 分库三套      │ │ 缓存/token/  │ │ 注册中心 :8848 │
+              │ 3+5+6 张表    │ │ 会话/广播/MQ │ │ gRPC :9848    │
+              └──────────────┘ └──────────────┘ └───────────────┘
+
+  lab-ai ──▶ Ollama qwen2.5:1.5b :11434（仅 provider=local 时需要）
+  lab-netty 的 :9198/:9199 是裸 TCP，网关转发不了，只能直连（见第 10 章）
 ```
 
 ---
@@ -87,7 +116,7 @@
 
 ### 1.1 原项目是什么
 
-改造前是 Spring Boot **2.7.18** 单体，坐标 `com.example:integrated-code:1.0.0`，端口 **8088**，Java **1.8**，
+改造前是 Spring Boot **2.7.18** 单体，坐标 `com.example:integrated-code:1.0.0`（原始单体），端口 **8088**，Java **1.8**，
 全部依赖只有两个：`spring-boot-starter-web` + `fastjson 1.2.83`。
 
 它在实际业务里承担**两条互不相干的集成线**：
@@ -171,28 +200,48 @@ docs/legacy-monolith/src/main/
 
 ### 2.1 拆分结果
 
+工程分三层，端口也按层分段：**`808x` 平台/业务、`818x` 学习台、`919x` 裸 TCP**。
+
+**platform 层（可复用底座）**
+
 | 模块 | 端口 | 职责 | Java 文件 | 行数 |
 | --- | --- | --- | --- | --- |
-| `integrated-common` | — | 统一响应、两级缓存（Caffeine+Redis）、自动装配 | 4 | 586 |
-| `integrated-gateway` | **8088** | 统一入口、9 条路由、三张静态页 | 3 | 220 |
-| `integrated-yqt-service` | **8081** | 待办/通知/预警、回调、账号映射、token | 17 | 3946 |
-| `integrated-masterdata-service` | **8082** | 单位/员工/任职接收与落库 | 12 | 1532 |
-| `integrated-ai-service` | **8083** | langchain4j 会话记忆 + 工具调用 | 15 | 2357 |
-| `integrated-auth-service` | **8084** | 登录、用户/单位/角色/权限（RBAC） | 31 | 4006 |
-| `integrated-netty-service` | **8085** + TCP 9098/9099 | **Netty 学习实验台**：blocking vs offloaded、ByteBuf、管线 | 10 | 1835 |
+| `platform-common` | — | 统一响应 `ApiResult`、两级缓存（Caffeine L1 + Redis L2）、`spring.factories` 自动装配 | 4 | 586 |
+| `platform-gateway` | **8088** | 统一入口、18 条 `lb://` 路由、10 张静态页、短路径跳转白名单 | 3 | 257 |
 
-**合计 92 个 Java 文件 / 14482 行**（其中 6 个测试类 41 个用例）。
+**app 层（真实业务，对外契约不能动）**
+
+| 模块 | 端口 | 职责 | Java 文件 | 行数 |
+| --- | --- | --- | --- | --- |
+| `app-yqt` | **8081** | 一轻通待办/通知/预警、回调、账号映射、token | 17 | 3946 |
+| `app-masterdata` | **8082** | 单位/员工/任职接收与落库、号段 ID | 12 | 1532 |
+
+**lab 层（学习台，每个模块讲透一个知识点）**
+
+| 模块 | 端口 | 对应 JD 的哪条 | Java 文件 | 行数 |
+| --- | --- | --- | --- | --- |
+| `lab-redis` | **8184** | ⑤ Redis：key 设计/slot、Lua 原子性、pipeline、ZSET 延迟队列 | 7 | 1435 |
+| `lab-mq` | **8185** | ⑤ 消息队列：Stream、消费组、积压、重试死信、幂等消费 | 9 | 2577 |
+| `lab-distributed` | **8186** | ⑥ 分布式：幂等、租约+fencing、Saga、退避重试、熔断、服务发现、雪花 ID | 9 | 3009 |
+| `lab-web` | **8187** | ⑥ HTTP/SSE：长轮询 vs SSE、背压、超时链路、Keep-Alive、线程池参数 | 11 | 3352 |
+| `lab-spring` | **8188** | ② Spring 深水区：生命周期、DI、自动装配、设计模式实景、AOP、事务失效 | 25 | 3672 |
+| `lab-ops` | **8189** | ⑦ 可观测：手写指标/链路/结构化日志/健康检查/JVM 自查 + 部署脚本 | 28 | 4853 |
+| `lab-ai` | **8182** | ③ LLM 应用：Prompt、Tool Calling、多轮会话、四层防退化 | 15 | 2357 |
+| `lab-auth` | **8181** | ⑤⑥ MySQL/Redis 实战 + ⑧ 契约文档：RBAC、会话、数据权限 | 31 | 4006 |
+| `lab-netty` | **8183** + TCP 9198/9199 | ⑥ 网络编程：EventLoop、管线、ByteBuf 引用计数、blocking vs offloaded | 10 | 1838 |
+
+**合计 181 个 Java 文件 / 33420 行**（其中 6 个测试类 41 个用例）。
 
 **对外入口仍是 `http://localhost:8088`**——这是刻意的：上游（一轻通回调、主数据平台、演示页）什么都不用改。
 
-### 2.2 四个关键决策及其理由
+### 2.2 五个关键决策及其理由
 
 #### 决策 1：按**业务域**拆，不按技术层拆
 
 拆成 `controller / service / dao` 三个服务是反模式（每次改一个需求要动三个仓库）。
 这里按"一轻通"和"主数据"两个天然业务域拆，判断依据很硬：
 
-> **`integrated-yqt-service` 里 17 个 java 文件，没有一行引用 `com.example.yqt.masterdata.*`。**
+> **`app-yqt` 里 17 个 java 文件，没有一行引用 `com.example.cloud.app.masterdata.*`。**
 > 反过来 masterdata 也只引用自己。→ 天然可拆，不需要任何代码重构。
 
 这是拆微服务最理想的情况：**先证明耦合为零，再动手**。反例就是硬拆一个高度内聚的模块，最后靠分布式事务擦屁股。
@@ -200,7 +249,7 @@ docs/legacy-monolith/src/main/
 #### 决策 2：网关只做前缀透传，**不做 StripPrefix**
 
 ```yaml
-# integrated-gateway/src/main/resources/application.yml:13
+# platform/platform-gateway/src/main/resources/application.yml:13
 # 不做全局 StripPrefix：下游服务自己带着前缀，路径与单体时代完全一致
 ```
 
@@ -208,17 +257,17 @@ docs/legacy-monolith/src/main/
 一轻通回调地址和主数据平台对接地址都已经**写死在对方系统里**。
 如果网关剥掉前缀，下游就得改 `@RequestMapping`，等于把"对外契约不变"这条底线破坏掉。
 
-代价是网关配置里 9 条路由的 `Path` 谓词必须和下游控制器前缀一一对齐——见第 5 章的对齐表。
+代价是网关配置里 18 条路由的 `Path` 谓词必须和下游控制器前缀一一对齐——见第 5 章的对齐表。
 
-#### 决策 3：**网关绝不依赖 integrated-common**
+#### 决策 3：**网关绝不依赖 platform-common**
 
-`integrated-common` 的 pom 里有 `spring-boot-starter-web`（Servlet 栈）。
+`platform-common` 的 pom 里有 `spring-boot-starter-web`（Servlet 栈）。
 Spring Cloud Gateway 是 **WebFlux（Reactive）** 栈。
 两者同时出现在 classpath，Spring Boot 会判定为 Servlet 应用，网关直接起不来。
 
 ```xml
-<!-- integrated-gateway/pom.xml 的注释（精简） -->
-<!-- 绝不能依赖 integrated-common：网关是 WebFlux，公共库带 spring-boot-starter-web(Servlet)，
+<!-- platform/platform-gateway/pom.xml 的注释（精简） -->
+<!-- 绝不能依赖 platform-common：网关是 WebFlux，公共库带 spring-boot-starter-web(Servlet)，
      同时出现会把容器顶掉 -->
 ```
 
@@ -246,7 +295,7 @@ AI 请求堆积占满 200 个线程 → 一轻通推送全部排队 → 上游�
 
 | 单体原文件 | 现在的位置 | 改了什么 |
 | --- | --- | --- |
-| `YqtApplication.java` | `integrated-yqt-service/…/YqtServiceApplication.java` | 加 `@EnableDiscoveryClient`，类名改 Service 后缀 |
+| `YqtApplication.java` | `app/app-yqt/…/YqtServiceApplication.java` | 加 `@EnableDiscoveryClient`，类名改 Service 后缀 |
 | `bps/DemoBpsGateway.java`（104 行，内存 Map） | 同包同名（**184 行**） | **改为 JdbcTemplate 落 `yqt_notification` / `yqt_process_state`**；类名保持不变（`DemoController` 依赖它的具体类型与方法） |
 | `staff/DemoEmployeeDirectory.java`（56 行，内存 Map） | 同包同名（**99 行**） | **改为 JdbcTemplate 查 `yqt_employee_dir`**；新增 `columnOf()` 字段白名单防注入 |
 | `client/YqtApiClient.java`（716 行） | 同包同名（**745 行**） | 删掉 `userCache/userCacheAt` 两个 Map → 改注入 `TwoLevelCacheManager`；`mapYyUserId` 拆成"查缓存 + `lookupYyUserId` 装载"两段 |
@@ -264,16 +313,32 @@ AI 请求堆积占满 200 个线程 → 一轻通推送全部排队 → 上游�
 | `masterdata/MasterDataReceiver.java` | 同包（**171 行**） | 单位批次处理完后统一 `evictOrgCache()` |
 | `masterdata/MasterDataDebugController.java` | 同包（**74 行**） | `reset()` 里加 `evictOrgCache()` |
 | `masterdata/MasterDataUtil.java` | 原样搬（174 行） | 一行没改（字段映射规则全在这里） |
-| `resources/sql/dm-schema.sql`（达梦） | `integrated-masterdata-service/…/db/schema-mysql.sql`（**134 行**） | **整体重写为 MySQL 8 语法** + 新增号段表 |
+| `resources/sql/dm-schema.sql`（达梦） | `app/app-masterdata/…/db/schema-mysql.sql`（**134 行**） | **整体重写为 MySQL 8 语法** + 新增号段表 |
 | `resources/application.yml` | 拆成 6 份 `application.yml` | 按服务切分；`yqt.*` 段整段搬到 yqt-service |
-| `resources/static/index.html`（270 行） | `integrated-gateway/…/static/index.html` | **零改动**（前端全是相对路径 `/demo/api/...`） |
-| （无） | `integrated-common/**`（4 文件 536 行） | 全新：统一响应 + 两级缓存 |
-| （无） | `integrated-gateway/**`（3 文件 209 行） | 全新：启动类 + 跳转 + lb 预热 |
-| （无） | `integrated-ai-service/**`（15 文件 2357 行） | 全新：langchain4j 智能助手 |
-| （无） | `integrated-auth-service/**`（31 文件 4006 行） | 全新：登录与 RBAC，见第 9 章 |
-| （无） | `integrated-netty-service/**`（10 文件 1835 行） | 全新：Netty 学习实验台，见第 10 章 |
+| `resources/static/index.html`（270 行） | `platform/platform-gateway/…/static/index.html` | **零改动**（前端全是相对路径 `/demo/api/...`） |
+| （无） | `platform/platform-common/**`（4 文件 536 行） | 全新：统一响应 + 两级缓存 |
+| （无） | `platform/platform-gateway/**`（3 文件 209 行） | 全新：启动类 + 跳转 + lb 预热 |
+| （无） | `lab/lab-ai/**`（15 文件 2357 行） | 全新：langchain4j 智能助手 |
+| （无） | `lab/lab-auth/**`（31 文件 4006 行） | 全新：登录与 RBAC，见第 9 章 |
+| （无） | `lab/lab-netty/**`（10 文件 1835 行） | 全新：Netty 学习实验台，见第 10 章 |
 
 **这张表就是本文的骨架**：后面每一章都在展开其中几行。
+
+
+#### 决策 5：lab 层与 platform / app **完全隔离**
+
+学习台本来可以直接塞进 app 层。但拆开的收益很具体：
+
+| 隔离点 | 如果混在一起会怎样 |
+| --- | --- |
+| **不引 `platform-common`**（lab-netty / lab-redis 等） | 会被动拉起 Caffeine + Redis 两级缓存自动装配，实验里多一层看不见的缓存，排查现象时分不清是 Redis 还是本地缓存 |
+| **独立的 `integrated.*` 配置前缀** | 学习台的参数（`integrated.redis-lab.*`、`integrated.netty.*`）不会和业务配置混在一个命名空间 |
+| **不接数据库**（除 lab-auth） | 避免"MySQL 连不上就起不来"干扰实验；`lab-netty` 连 Redis 都不引 |
+| **独立的 `@RequestMapping` 前缀**（`/redis`、`/mq`…） | 和 `/demo/api`、`/rest/services/masterdata` 这些**不能动的对外契约**彻底分开 |
+| **可以随手改成坏的** | 学习台就是用来演示"错误写法"的，改坏了不影响业务 |
+
+> 一句话：**app 层是"不能改的"，lab 层是"随便改的"**。这个边界如果一开始不划清，
+> 学习代码会慢慢渗进业务代码，最后谁也说不清哪段能删。
 
 ---
 
@@ -298,7 +363,7 @@ AI 请求堆积占满 200 个线程 → 一轻通推送全部排队 → 上游�
     ...
 ```
 
-**(2) 内部模块管理**：`integrated-common` 用 `${project.version}` 管理，子模块引用它也不写版本。
+**(2) 内部模块管理**：`platform-common` 用 `${project.version}` 管理，子模块引用它也不写版本。
 
 **(3) 构建插件固定**：
 
@@ -337,27 +402,27 @@ AI 请求堆积占满 200 个线程 → 一轻通推送全部排队 → 上游�
 ### 3.3 一个必须知道的构建坑：`-pl` 要配 `-am`
 
 ```bash
-# ❌ 失败：Could not find artifact com.example.cloud:integrated-common:jar:2.0.0
-mvn -pl integrated-yqt-service package
+# ❌ 失败：Could not find artifact com.example.cloud:platform-common:jar:2.0.0
+mvn -pl app-yqt package
 
 # ✅ 正确：-am 会把依赖的上游模块一起构建
-mvn -pl integrated-yqt-service -am package
+mvn -pl app-yqt -am package
 ```
 
-原因：`integrated-common` 从没被 `install` 到本地仓库，`-pl` 只构建指定模块，找不到依赖。
+原因：`platform-common` 从没被 `install` 到本地仓库，`-pl` 只构建指定模块，找不到依赖。
 全量构建 `mvn clean package` 则不受影响（reactor 会自动排序）。
 
 ### 3.4 `spring.factories`：让别的模块拿到你的 `@Configuration`
 
 Spring Boot **不会**自动扫描其它 jar 里的 `@Configuration`（扫描只针对启动类所在包及子包）。
-`integrated-common` 里的 `CacheAutoConfiguration` 在 `com.example.cloud.common.cache` 包下，
-而 yqt-service 的启动类在 `com.example.yqt` 包下——**扫不到**。
+`platform-common` 里的 `CacheAutoConfiguration` 在 `com.example.cloud.platform.common.cache` 包下，
+而 yqt-service 的启动类在 `com.example.cloud.app.yqt` 包下——**扫不到**。
 
-解决办法（`integrated-common/src/main/resources/META-INF/spring.factories`，2 行）：
+解决办法（`platform/platform-common/src/main/resources/META-INF/spring.factories`，2 行）：
 
 ```properties
 org.springframework.boot.autoconfigure.EnableAutoConfiguration=\
-com.example.cloud.common.cache.CacheAutoConfiguration
+com.example.cloud.platform.common.cache.CacheAutoConfiguration
 ```
 
 > **注意**：Boot 2.7 同时支持 `spring.factories` 和新的 `AutoConfiguration.imports`，
@@ -366,12 +431,12 @@ com.example.cloud.common.cache.CacheAutoConfiguration
 
 ---
 
-## 第 4 章 integrated-common：两级缓存是核心资产
+## 第 4 章 platform-common：两级缓存是核心资产
 
 这个模块 4 个文件 536 行，但它是**全项目唯一被两个服务共用的技术资产**，也是面试最容易被追问的部分。
 
 ```
-integrated-common/src/main/java/com/example/cloud/common/
+platform/platform-common/src/main/java/com/example/cloud/common/
 ├── api/ApiResult.java                    113 行  统一响应（只给内部接口用！）
 └── cache/
     ├── CacheProperties.java              113 行  @ConfigurationProperties(prefix="integrated.cache")
@@ -533,7 +598,7 @@ public long ttlOf(String name) {
 
 **推论**：`evictAll` 里用了 `redis.keys(pattern)`，在数据量大时是慢操作（O(N)）。
 生产环境应该换成 `SCAN` 或维护一个 key 集合。这里因为机构数据量有限（千级）暂时可接受——
-**但改造成 `SCAN` 是很好的第一个练手任务**（见第 15 章练习 4）。
+**但改造成 `SCAN` 是很好的第一个练手任务**（见第 21 章练习 4）。
 
 ### 4.7 怎么证明缓存真的生效（可证伪的验证法）
 
@@ -600,7 +665,7 @@ WARN [main] c.e.c.c.CacheAutoConfiguration$RedisListenerStartupGuard
 
 #### 4.8.3 最终修法：子类化，只重写 `start()`
 
-`integrated-common/src/main/java/com/example/cloud/common/cache/CacheAutoConfiguration.java`：
+`platform/platform-common/src/main/java/com/example/cloud/common/cache/CacheAutoConfiguration.java`：
 
 ```java
 @Bean
@@ -661,12 +726,12 @@ static class FailTolerantRedisMessageListenerContainer extends RedisMessageListe
 
 ---
 
-## 第 5 章 integrated-gateway：入口与一个框架级坑
+## 第 5 章 platform-gateway：入口与一个框架级坑
 
 3 个文件 209 行，但藏着全项目最"框架级"的一个坑。
 
 ```
-integrated-gateway/src/main/java/com/example/cloud/gateway/
+platform/platform-gateway/src/main/java/com/example/cloud/gateway/
 ├── GatewayApplication.java              启动类（@EnableDiscoveryClient）
 ├── HomeController.java                  / 、/demo、/rbac → 302 跳转
 └── config/LoadBalancerWarmup.java       130 行 ★ 启动时预热 lb 子上下文
@@ -681,15 +746,15 @@ integrated-gateway/src/main/java/com/example/cloud/gateway/
 | `yqt-demo-api` | `/demo/api/**` | yqt:8081 | `DemoController` `@RequestMapping("/demo/api")` |
 | `yqt-callback` | `/yqt/**` | yqt:8081 | `YqtCallbackController` `@RequestMapping("/yqt")` |
 | `yqt-mock` | `/mock/**` | yqt:8081 | `MockYqtGatewayController` `@RequestMapping("/mock")` |
-| `yqt-portal` | `/portal/**` | yqt:8081 | （下游无实现 → 404 属预期，见 13.5） |
+| `yqt-portal` | `/portal/**` | yqt:8081 | （下游无实现 → 404 属预期，见 19.5） |
 | `masterdata-receive` | `/rest/services/masterdata/**` | md:8082 | `MasterDataController` `@RequestMapping("/rest/services/masterdata")` |
 | `masterdata-debug` | `/api/masterdata/**` | md:8082 | `MasterDataDebugController` `@RequestMapping("/api/masterdata")` |
-| `ai-service` | `/ai/**` | ai:8083 | `AiController` `@RequestMapping("/ai")` |
-| `auth-service` | `/auth/**` | auth:8084 | 6 个控制器，前缀都在 `/auth` 下（清单见 9.9） |
-| `netty-service` | `/netty/**` | netty:8085 | `NettyController` `@RequestMapping("/netty")`（**只转发 HTTP 控制面；9098/9099 是裸 TCP，网关转不了**，见 10.2） |
+| `ai-service` | `/ai/**` | ai:8182 | `AiController` `@RequestMapping("/ai")` |
+| `auth-service` | `/auth/**` | auth:8181 | 6 个控制器，前缀都在 `/auth` 下（清单见 9.9） |
+| `netty-service` | `/netty/**` | netty:8183 | `NettyController` `@RequestMapping("/netty")`（**只转发 HTTP 控制面；9198/9199 是裸 TCP，网关转不了**，见 10.2） |
 
 **学到的通用规则**：网关不做 `StripPrefix` 时，"路由 Path" 与 "控制器 @RequestMapping" 是**两处必须同步维护的配置**。
-新增一个服务时漏改任一处 → 404。这也是为什么第 14 章建议"新增服务时先写路由再写控制器"。
+新增一个服务时漏改任一处 → 404。这也是为什么第 20 章建议"新增服务时先写路由再写控制器"。
 
 ### 5.2 为什么 `/demo` 的重定向移到了网关
 
@@ -804,7 +869,7 @@ for ($i=1; $i -le 6; $i++) { Start-Job { Invoke-WebRequest http://127.0.0.1:8088
 # 大模型是秒级到十几秒的负载，首次调用还要等模型加载权重（实测 qwen2.5:1.5b 冷启动 29 秒）。
 # 全局 response-timeout 是 30 秒，正好卡在边界上，会把 AI 请求打成 504。
 - id: ai-service
-  uri: lb://integrated-ai-service
+  uri: lb://lab-ai
   predicates:
     - Path=/ai/**
   metadata:
@@ -821,19 +886,19 @@ for ($i=1; $i -le 6; $i++) { Start-Job { Invoke-WebRequest http://127.0.0.1:8088
 
 **怎么证明它真的生效**（可证伪验证，比"看起来正常"强得多）：
 把 `response-timeout` 临时改成 `100` 重新打包重启 → `POST /ai/chat` 立即 504；
-**同一时刻直连 `http://127.0.0.1:8083/ai/chat` 返回 200** → 证明是网关把它掐掉的，且配置生效。
+**同一时刻直连 `http://127.0.0.1:8182/ai/chat` 返回 200** → 证明是网关把它掐掉的，且配置生效。
 验证完改回 `180000`。
 
 ---
 
-## 第 6 章 integrated-yqt-service：一轻通集成
+## 第 6 章 app-yqt：一轻通集成
 
 17 个文件 3946 行，是全项目业务语义最密集的模块。
 
 ### 6.1 类清单与职责
 
 ```
-com.example.yqt/
+com.example.cloud.app.yqt/
 ├── YqtServiceApplication.java       35 行  @SpringBootApplication @EnableDiscoveryClient
 ├── config/YqtProperties.java       488 行  EOS 字典风格配置（原样搬，一行没改）
 ├── client/
@@ -908,7 +973,7 @@ private static String buildBusinessKey(String workId, String taskId) {
 **为什么 businessKey 必须一致**：一轻通用它关联"同一条待办"。不一致就变成三条互不相干的待办。
 
 > 验证方法：跑 `/demo/api/scenario/full` 后看 mock 调用记录里的报文，检查这两列。
-> 这也是第 13 章验收清单里的一条硬指标。
+> 这也是第 19 章验收清单里的一条硬指标。
 
 ### 6.4 账号映射：三级降级 + 失败不缓存
 
@@ -1002,7 +1067,7 @@ try {
 
 ### 6.7 三张表：内存状态怎么搬进 MySQL
 
-`integrated-yqt-service/src/main/resources/db/schema-mysql.sql`（70 行）：
+`app/app-yqt/src/main/resources/db/schema-mysql.sql`（70 行）：
 
 | 表 | 原内存结构 | 关键设计 |
 | --- | --- | --- |
@@ -1088,7 +1153,7 @@ private static String columnOf(String field) {
 
 ---
 
-## 第 7 章 integrated-masterdata-service：主数据落库
+## 第 7 章 app-masterdata：主数据落库
 
 12 个文件 1532 行。业务规则密集但代码短，**难点全在"6 条落库规则"和"达梦→MySQL 迁移"**。
 
@@ -1265,7 +1330,7 @@ public void clear() {
 
 ---
 
-## 第 8 章 integrated-ai-service：langchain4j 智能助手
+## 第 8 章 lab-ai：langchain4j 智能助手
 
 15 个文件 2357 行（含 5 个测试类 / 38 用例）。**这是全项目技术含量最高、坑也最多的模块。**
 
@@ -1542,7 +1607,7 @@ static boolean shouldNudge(messages, specs, resp) {
 #### 配套的配置调整
 
 ```yaml
-# integrated-ai-service/src/main/resources/application.yml
+# lab/lab-ai/src/main/resources/application.yml
 integrated:
   ai:
     timeout-seconds: 180        # 与网关 per-route 180000 对齐（冷启动实测 29+ 秒）
@@ -1606,7 +1671,7 @@ default Response<AiMessage> generate(List<ChatMessage> m, List<ToolSpecification
 | `MasterDataToolsTest` | 9 | 空入参列举全部；编码/名称/整句命中；**单字符不误命中**；tenures 是 Map 要按键累加；下游异常返回可读句子 |
 
 ```bash
-mvn -pl integrated-ai-service -am test
+mvn -pl lab-ai -am test
 # Tests run: 38, Failures: 0, Errors: 0
 ```
 
@@ -1623,14 +1688,14 @@ mvn -pl integrated-ai-service -am test
 
 ```
 统计主数据时出错：I/O error on GET request for
-"http://integrated-masterdata-service/api/masterdata/orgs":
-integrated-masterdata-service;
-nested exception is java.net.UnknownHostException: integrated-masterdata-service
+"http://app/app-masterdata/api/masterdata/orgs":
+app-masterdata;
+nested exception is java.net.UnknownHostException: app-masterdata
 ```
 
-根因不是服务没注册（Nacos 里 `count=4` 是好的），而是 `integrated-ai-service/pom.xml` **漏了
+根因不是服务没注册（Nacos 里 `count=4` 是好的），而是 `lab/lab-ai/pom.xml` **漏了
 `spring-cloud-starter-loadbalancer`**。缺它不会报"少 Bean"，而是运行期根本没有
-`LoadBalancerInterceptor` 去把 `http://integrated-masterdata-service/...` 里的服务名换成实例地址，
+`LoadBalancerInterceptor` 去把 `http://app/app-masterdata/...` 里的服务名换成实例地址，
 于是 `RestTemplate` 拿服务名当域名做 DNS 查询，直接 `UnknownHostException`。
 
 修法就是补依赖（`AiConfig` 里的 `@LoadBalanced RestTemplate` 这时才真的有意义）：
@@ -1674,7 +1739,7 @@ for (String empCode : tenureMap.keySet()) {
 
 ---
 
-## 第 9 章 integrated-auth-service：登录与 RBAC
+## 第 9 章 lab-auth：登录与 RBAC
 
 前 8 章讲的都是"把原来的东西拆开并搬上 MySQL"。这一章不一样：**这是一个全新的业务能力**——
 原单体里根本没有"用户/单位/权限"这套东西（它假设调用方已经知道自己是谁）。
@@ -1694,12 +1759,12 @@ for (String empCode : tenureMap.keySet()) {
 
 | 维度 | 值 |
 | --- | --- |
-| 模块 | `integrated-auth-service`（第 6 个模块） |
-| 端口 | **8084** |
+| 模块 | `lab-auth`（第 6 个模块） |
+| 端口 | **8181** |
 | 库 | `integrated_cloud`（这个库改造时就建好了，一直空着，正好给平台级数据用） |
 | Java 文件 | 31 个 / 4006 行（含 1 个测试类 3 用例） |
-| 依赖 | `integrated-common`（两级缓存）、`spring-boot-starter-web`、`spring-boot-starter-jdbc`、`spring-security-crypto` |
-| 网关路由 | `Path=/auth/**` → `lb://integrated-auth-service` |
+| 依赖 | `platform-common`（两级缓存）、`spring-boot-starter-web`、`spring-boot-starter-jdbc`、`spring-security-crypto` |
+| 网关路由 | `Path=/auth/**` → `lb://lab-auth` |
 | 页面 | 网关静态资源 `static/rbac.html`，`/rbac` → 302 `/rbac.html` |
 
 ### 9.2 两个"不用什么"的决定
@@ -1709,7 +1774,7 @@ for (String empCode : tenureMap.keySet()) {
 这两个依赖只差一个单词，行为差一个数量级。
 
 ```xml
-<!-- integrated-auth-service/pom.xml -->
+<!-- lab/lab-auth/pom.xml -->
 <!-- 只取 BCryptPasswordEncoder。不引 spring-boot-starter-security：
      starter 会自动装配整条 Servlet 过滤器链（默认表单登录 / HTTP Basic / CSRF /
      requireAll），而本服务用的是自定义 AuthInterceptor。
@@ -2238,8 +2303,8 @@ for (OrgNode n : service.flat()) {
 
 ### 9.8 前端契约：rbac.html 怎么跟后端对齐
 
-页面是网关的静态资源（`integrated-gateway/src/main/resources/static/rbac.html`），
-接口走 `/auth/**` 转到 8084。**页面本身不含任何业务逻辑**，只做两件事：
+页面是网关的静态资源（`platform/platform-gateway/src/main/resources/static/rbac.html`），
+接口走 `/auth/**` 转到 8181。**页面本身不含任何业务逻辑**，只做两件事：
 
 1. 调接口、渲染
 2. **按 perms 控制按钮显隐（仅界面友好）**
@@ -2350,11 +2415,11 @@ function hasPerm(code) {
 
 ---
 
-## 第 10 章 integrated-netty-service：一个专门用来学 Netty 的服务
+## 第 10 章 lab-netty：一个专门用来学 Netty 的服务
 
 前九章讲的是"把单体拆成微服务"。这一章是另一种用途：**同一个工程里，单开一个服务做 Netty 实验台**。
 
-它跟业务没关系，不碰任何现有服务，也**不依赖 `integrated-common`**——
+它跟业务没关系，不碰任何现有服务，也**不依赖 `platform-common`**——
 理由在 10.1 里说清楚。它的全部价值是：把 Netty 里最容易停留在"看懂了但没感觉"的三件事
 做成可量化、可复现的观测。
 
@@ -2364,14 +2429,14 @@ function hasPerm(code) {
 
 **技术性**：Netty 服务要**直接监听裸 TCP 端口**。如果塞进 yqt 或 auth 里，
 那些服务的 `application.yml`、健康检查、Nacos 注册都会混进"这不是业务端口"的东西，
-排查真实问题时多一层噪音。单开一个服务，端口边界是干净的：8085 是它的 HTTP 控制面，
-9098/9099 是它的实验对象。
+排查真实问题时多一层噪音。单开一个服务，端口边界是干净的：8183 是它的 HTTP 控制面，
+9198/9199 是它的实验对象。
 
 **学习性**：实验台需要"故意设成不正常"的配置。`workerThreads=2` 就是典型——
 如果 EventLoop 有 16 条，8 个并发请求根本排不上队，"阻塞 EventLoop 会拖慢别人"
 这个现象被稀释掉了，实验就失去意义。这种配置放业务服务里是错的，放实验台里是对的。
 
-**工程性**：它不引 `integrated-common`。`common` 里有 `CacheAutoConfiguration`，
+**工程性**：它不引 `platform-common`。`common` 里有 `CacheAutoConfiguration`，
 引进来就会连带拉起 Caffeine + Redis 两级缓存的自动装配、`spring.factories`、
 以及"Redis 挂了怎么办"的一整套（见 4.8）。对学 Netty 来说这些全是干扰。
 所以它是本工程里**唯一一个不用 `ApiResult` 的模块**，控制器里手写了一个 `ok(data)`：
@@ -2383,7 +2448,7 @@ private static Map<String, Object> ok(Object data) {
     body.put("code", Integer.valueOf(200));
     body.put("msg", "ok");
     body.put("data", data);
-    body.put("service", "integrated-netty-service");
+    body.put("service", "lab-netty");
     body.put("timestamp", Long.valueOf(System.currentTimeMillis()));
     return body;
 }
@@ -2398,14 +2463,14 @@ private static Map<String, Object> ok(Object data) {
                 浏览器
                   │  HTTP
                   ▼
-        整合网关 integrated-gateway :8088
+        整合网关 platform-gateway :8088
                   │  lb://  Path=/netty/**
                   ▼
-   integrated-netty-service :8085  ← Spring Boot / Tomcat（控制面）
+   lab-netty :8183  ← Spring Boot / Tomcat（控制面）
                   │
                   ├── 内部自连 ─────────────┐
                   ▼                          ▼
-        :9099 blocking TCP          :9098 offloaded TCP
+        :9199 blocking TCP          :9198 offloaded TCP
         （裸 TCP，NioEventLoopGroup）  （裸 TCP，NioEventLoopGroup + 线程池）
 ```
 
@@ -2413,20 +2478,20 @@ private static Map<String, Object> ok(Object data) {
 
 | 端口 | 协议 | 谁在监听 | 能否经网关 |
 |---|---|---|---|
-| **8085** | HTTP | Tomcat（Spring Boot 内嵌） | **能**（路由 `Path=/netty/**`） |
-| **9099** | 裸 TCP | `NioEventLoopGroup` + ServerBootstrap | **不能** |
-| **9098** | 裸 TCP | `NioEventLoopGroup` + ServerBootstrap | **不能** |
+| **8183** | HTTP | Tomcat（Spring Boot 内嵌） | **能**（路由 `Path=/netty/**`） |
+| **9199** | 裸 TCP | `NioEventLoopGroup` + ServerBootstrap | **不能** |
+| **9198** | 裸 TCP | `NioEventLoopGroup` + ServerBootstrap | **不能** |
 
 这是本工程里**唯一一个"网关不是唯一入口"的服务**。原因不是设计失误，是协议决定的：
 网关是 HTTP 反向代理，它没办法把裸 TCP 连接"转发"给后端——那不是代理，是四层转发（需要另外的组件）。
 
-**那页面上怎么做对比实验？** 由服务内部用 Netty 客户端去连自己的 9098/9099：
+**那页面上怎么做对比实验？** 由服务内部用 Netty 客户端去连自己的 9198/9199：
 
 ```
-浏览器 ──POST /netty/lab/latency──▶ 8085 控制器
+浏览器 ──POST /netty/lab/latency──▶ 8183 控制器
                                        │
                                        └─ LatencyLabService 起 N 个线程
-                                            └─ NettyProbeClient.send(9099 或 9098, "SLOW 300")
+                                            └─ NettyProbeClient.send(9199 或 9198, "SLOW 300")
                                                  └─ 新建 NioSocketChannel 连接 → 写命令 → 读响应 → 关连接
 ```
 
@@ -2464,16 +2529,16 @@ private void startOne(NettyServer server) {
 }
 ```
 
-**后果**：8085 会先 LISTEN，9098/9099 要晚几秒才绑端口。日志顺序是
+**后果**：8085 会先 LISTEN，9198/9199 要晚几秒才绑端口。日志顺序是
 
 ```
 Started NettyServiceApplication in 20.373 seconds
-[blocking] Netty TCP 服务已启动：port=9099, boss=1 线程, worker=2 线程, 业务线程=无（业务在 EventLoop 上执行）
-[offloaded] Netty TCP 服务已启动：port=9098, boss=1 线程, worker=2 线程, 业务线程=4
+[blocking] Netty TCP 服务已启动：port=9199, boss=1 线程, worker=2 线程, 业务线程=无（业务在 EventLoop 上执行）
+[offloaded] Netty TCP 服务已启动：port=9198, boss=1 线程, worker=2 线程, 业务线程=4
 ```
 
-所以**判断这个服务是否就绪，要探 9099，不能探 8085**。
-用 8085 做判据会在脚本里稳定地"看起来启动成功、实际 TCP 还没好"。
+所以**判断这个服务是否就绪，要探 9199，不能探 8183**。
+用 8183 做判据会在脚本里稳定地"看起来启动成功、实际 TCP 还没好"。
 
 > 这里还有一个值得记住的设计取舍：`startOne` 把异常吞掉了（只 log.error）。
 > 理由是"实验台的 TCP 端口被占用"和"整个 HTTP 控制面不可用"是两件事严重程度不同的故障，
@@ -2521,9 +2586,9 @@ p.addLast(commandHandler);
 // core/CommandHandler.java  channelRead0
 final String command = stripBom(line).trim();
 if (businessExecutor == null) {
-    handle(ctx, command);                                  // 9099：在 EventLoop 线程上直接跑
+    handle(ctx, command);                                  // 9199：在 EventLoop 线程上直接跑
 } else {
-    businessExecutor.execute(new Runnable() {              // 9098：丢进业务线程池
+    businessExecutor.execute(new Runnable() {              // 9198：丢进业务线程池
         public void run() { handle(ctx, command); }
     });
 }
@@ -2542,7 +2607,7 @@ if (businessExecutor == null) {
 | 16 | 2418 ms | 308 ms | 1217 ms | 309 ms | **2.0×** |
 
 **比值稳定在 2× 而不是 4×，这不是 bug**：`businessThreads / workerThreads = 4 / 2 = 2`。
-把 `workerThreads` 改成 4，比值就会掉到 1× 左右——这正好是最好的练习（见第 15 章练习）。
+把 `workerThreads` 改成 4，比值就会掉到 1× 左右——这正好是最好的练习（见第 21 章练习）。
 
 #### ★ 这里有一个"数字对、结论错"的坑（真实缺陷）
 
@@ -2651,7 +2716,7 @@ public void channelActive(ChannelHandlerContext ctx) throws Exception {
 
 #### 缺陷 2：UTF-8 BOM 让第一条 TCP 命令必然失败
 
-**现象像随机失败**：用 .NET `StreamWriter` 连 9099，第一条 `PING` 返回
+**现象像随机失败**：用 .NET `StreamWriter` 连 9199，第一条 `PING` 返回
 `ERR:unknown command [﻿PING]`（方括号里有个看不见的字符），
 而后续 `WHO` / `TIME` / `ECHO` / `SLOW` **全部正常**。
 
@@ -2687,7 +2752,7 @@ private static String stripBom(String line) {
 
 ```java
 // 端口可能来自 application.yml（Spring 属性），不一定是 JVM 系统属性
-@Value("${server.port:8085}")
+@Value("${server.port:8183}")
 private int httpPort;
 ```
 
@@ -2717,7 +2782,7 @@ private int httpPort;
 
 ### 10.9 页面与上手路径
 
-页面 `http://localhost:8088/netty`（`integrated-gateway/src/main/resources/static/netty.html`，
+页面 `http://localhost:8088/netty`（`platform/platform-gateway/src/main/resources/static/netty.html`，
 73649 字节、单文件、100% 离线：`https?://` 出现 **0** 次，无 `<link>` / `<img>` / `<script src>`）。
 
 五个视图就是一条学习路径：
@@ -2736,15 +2801,741 @@ private int httpPort;
 2. 并发设 **2**、**4**，看 blocking 开始排队而 offloaded 还是平的 → 两条 EventLoop 的上限在哪；
 3. 并发设 **8**，看加速比稳定在 **2×** → 对应 `4/2` 的线程比；
 4. 改 `integrated.netty.worker-threads=4` 重启，再跑一次 → 加速比掉到 1×，**亲手证明"是被线程数限制，不是被 sleep 限制"**；
-5. 打开终端 `telnet 127.0.0.1 9099`，在页面命令台里点"广播"，看终端里那行文字冒出来。
+5. 打开终端 `telnet 127.0.0.1 9199`，在页面命令台里点"广播"，看终端里那行文字冒出来。
 
 第 4 步是这个服务存在的最大理由：**把"配置改一个数字，现象就变"这件事变成可亲手验证的**。
 
 ---
 
-## 第 11 章 数据层全景：MySQL / Redis / Caffeine 各管什么
+## 第 11 章 lab-redis：Redis 的四个"必须亲眼看见"
 
-### 11.1 三层职责划分
+`lab-redis`（:8184）不讲 Redis 的命令清单——`SET`/`GET` 谁都会。它只讲**四个用错就不报错、出事才知道**的地方。
+每个实验都返回两组对照数据，页面把差异画成数字。
+
+### 11.1 key 设计：`{}` 是 hash tag，不是装饰
+
+三个方案并排跑，`POST` 一次全返回：
+
+| 方案 | key 形态 | 问题 |
+| --- | --- | --- |
+| 反例 A | `lab:keydesign:bad:user:1001:1796094454327:0` | 时间戳拼进 key → 每毫秒一个新 key，`DBSIZE` 无限涨，`SCAN` 永远扫不完 |
+| 反例 B | `lab:keydesign:bad:cart:1001:items` | 同一业务对象的多个 key 落在不同 slot，**Cluster 下跨 slot 的 `MGET`/Lua 直接报 CROSSSLOT** |
+| 正例 | `lab:keydesign:good:cart:{1001}:items` | 花括号里的 `1001` 参与 CRC16 → 同用户全部 key 必同 slot |
+
+**只有 `{}` 里的内容算 slot**，花括号外的东西只影响可读性。这条规则在单机 Redis 上完全看不出问题，
+一上 Cluster 就炸——所以学习时就必须记住。
+
+代码里顺带演示了 `SCAN` 的正确用法：
+
+```java
+ScanOptions options = ScanOptions.scanOptions().match("lab:*").count(500).build();
+// 游标必须循环到 "0" 才算遍历完；cursor 在 finally 里 close
+```
+
+> `SCAN` 是**增量游标**，每批只阻塞很短时间；`KEYS *` 是 O(N) 全量遍历，在单线程 Redis 上等于把整个服务卡死。
+> 页面每 5 秒调一次状态接口，如果那里用 `KEYS`，就是每 5 秒人为制造一次卡顿。
+
+### 11.2 Lua 原子性：超卖是怎么发生的
+
+这是本模块最有说服力的一组数字。库存 100，8 个线程并发抢，各抢若干次：
+
+| 版本 | 卖出 | 剩余 | 超卖 |
+| --- | --- | --- | --- |
+| 不用 Lua（`GET` → 判断 → `DECRBY` 三次往返） | **103** | **-3** | 是 |
+| 用 Lua（判断和扣减在脚本里一次执行） | 100 | 0 | 否 |
+
+不用 Lua 的写法在 Java 里看着毫无问题：
+
+```java
+Integer stock = Integer.valueOf(String.valueOf(redis.opsForValue().get(KEY)));
+if (stock != null && stock > 0) {
+    redis.opsForValue().decrement(KEY, 1);   // ← 这三个操作之间，别人也能进来
+}
+```
+
+**三次网络往返之间就是窗口**。两个线程同时读到 `stock=1`，都会判断通过，都执行 `DECRBY`，最后 `-1`。
+
+用 Lua 时整个判断+扣减在 Redis 单线程上连续执行，中间不可能插进别的命令：
+
+```lua
+local stock = tonumber(redis.call('GET', KEYS[1]))
+if stock == nil or stock <= 0 then return -1 end
+redis.call('DECRBY', KEYS[1], 1)
+redis.call('INCRBY', KEYS[2], 1)
+return stock - 1
+```
+
+Java 侧用 `DefaultRedisScript<Long>`：
+
+```java
+DefaultRedisScript<Long> script = new DefaultRedisScript<Long>(DEDUCT_LUA, Long.class);
+Long left = redis.execute(script, Arrays.asList(STOCK_KEY, SOLD_KEY));
+```
+
+`DefaultRedisScript` 内部**先试 `EVALSHA`，遇到 `NOSCRIPT` 自动回退到 `EVAL`**，不用自己管脚本缓存。
+
+> 一个容易踩的坑：`redis.expire(key, 600, TimeUnit.SECONDS)` 编译不过——`RedisTemplate.expire` 的签名是
+> `expire(K key, long timeout, TimeUnit unit)`，**超时值在时间单位之前**。
+
+### 11.3 pipeline：抛异常 ≠ 没执行
+
+三种批量写的实测（500 条）：
+
+| 方式 | 耗时 | 说明 |
+| --- | --- | --- |
+| 逐条 `set` | 113 ms | 500 次往返 |
+| `executePipelined` 分批 200 | 48 ms | 一次发一批，只等一次往返 |
+| `multiGet` 读 500 | 6 ms | 单命令批量读，最快 |
+
+真正的教学点在 `errorIsolation()`：往 pipeline 里塞 `SET a 1` / `INCR 不是数字的key` / `SET b 2`。
+
+**现象**：Spring Data Redis 抛
+
+```
+RedisPipelineException: Pipeline contained one or more invalid commands;
+nested exception is io.lettuce.core.RedisCommandExecutionException: ERR value is not an integer or out of range
+```
+
+但回查发现 **`a` 和 `b` 都写成功了**。
+
+**结论**：pipeline 只是"把多条命令打包发送"，服务端是逐条执行的，**不是要么全成功要么全失败**。
+所以：
+
+- HTTP 500 不代表数据没变；
+- 看到异常就重试，会导致前面成功的命令**重复执行**；
+- 真需要原子性请用 `MULTI/EXEC` 或 Lua。
+
+这个接口的第一版直接返回 500，就是被这个"异常"误导的——修法是把 `executePipelined` 包进 try/catch，
+再回查 `hasKey` 证明数据落下了，并把 `exceptionThrown` 和 `gotcha` 一起返回给页面。
+
+### 11.4 延迟队列：`ZREM` 返回 1 才是抢到
+
+用 ZSET 做延迟队列，score = 到期时间戳：
+
+```java
+// 投递
+redis.opsForZSet().add(QUEUE_KEY, taskId, System.currentTimeMillis() + delayMs);
+
+// 消费：取到期的，然后 ZREM 抢占
+Set<String> due = redis.opsForZSet().rangeByScore(QUEUE_KEY, 0, now);
+for (String taskId : due) {
+    Long removed = redis.opsForZSet().remove(QUEUE_KEY, taskId);
+    if (removed != null && removed.longValue() == 1L) {   // ← 关键
+        // 我抢到了，别人抢不到
+        fire(taskId);
+    }
+}
+```
+
+**`remove` 返回 1 表示这次删除是我做的**。两个消费者同时 `rangeByScore` 会拿到同一条，
+但只有一个的 `ZREM` 返回 1，另一个返回 0，于是不会重复执行。
+
+实测：`burst` 投递 100 个"同一毫秒到期"的任务，2 秒内全部消费，**无重复、无遗漏**。
+
+三个必须知道的取舍：
+
+1. **别用 `SET EX` + 过期通知（keyspace notification）**。过期删除是"惰性删除 + 定期抽样"，
+   通知不准时；而且 pub/sub 不持久化，订阅者掉线期间的通知直接丢失。
+2. **轮询间隔就是精度上限**。代码里 500 ms 扫一次，所以页面上会显示"晚 X ms"——那不是 bug，是设计。
+3. 单机版够用；要水平扩展得考虑"谁来扫"（可以用租约，见 12.2）。
+
+### 11.5 这一章对应 JD 的哪条
+
+第 ⑤ 条："熟练掌握 MySQL、Redis 等存储与缓存组件，包括 **Redis Cluster 下的 key 设计**、**Lua** 和 **Stream**"。
+`Lua` 和 `key 设计` 在本章，`Stream` 在下一章。
+
+---
+
+## 第 12 章 lab-mq：用 Redis Stream 把消息队列的六个问题讲透
+
+本机没装 RabbitMQ / Kafka（`D:\env\rabbitmq` 里只有文档），所以用 **Redis Stream** 当 MQ。
+Stream 的语义足够讲清核心问题，而且不用额外进程。
+
+### 12.1 六个实验的结论表
+
+| 实验 | 演示什么 | 关键结论 |
+| --- | --- | --- |
+| **Stream 基础** | `XADD` / `XLEN` / `XRANGE` | 消息 ID 是 `毫秒-序号`，**单调递增**，可以当时间轴用 |
+| **消费组** | `XGROUP` / `XREADGROUP` / `XACK` / `XPENDING` | `>` 读"从没投递过的"，`0` 读"我的未确认的"——**搞混就是重复消费或丢消息** |
+| **积压与 `XREAD BLOCK`** | 慢消费者 + 阻塞读 | **`BLOCK` 不能放在 Tomcat 线程上**，会占死线程池 |
+| **重试与死信** | `XPENDING` + `XCLAIM` | **死信不是 Redis 内置的**，得自己搬到另一个 stream |
+| **幂等消费** | `SETNX` 去重 | MQ 是"至少一次"投递，**消费者必须自己保证幂等** |
+| **延迟队列** | ZSET + `ZREM` 抢占 | 同 11.4，但这次从"消息"视角讲 |
+
+### 12.2 消费组：`>` 和 `0` 的区别
+
+这是最容易搞混的一对参数：
+
+```java
+// > ：只投递"从没给过任何消费者"的消息（新消息）
+redis.opsForStream().read(Consumer.from("g1", "c1"),
+        StreamReadOptions.empty().count(10), StreamOffset.create(KEY, ReadOffset.lastConsumed()));
+
+// 0 ：投递"已经给过我、但我还没 ACK"的消息（重新处理）
+redis.opsForStream().read(Consumer.from("g1", "c1"),
+        StreamReadOptions.empty().count(10), StreamOffset.create(KEY, ReadOffset.from("0")));
+```
+
+- 只用 `>`：消费者崩溃后，它手上未 ACK 的消息**永远没人处理**（因为已经"投递过"了）。
+- 只用 `0`：新消息永远读不到。
+
+正确做法：**启动时先读 `0` 把上次的欠账处理完，然后循环读 `>`**。
+
+### 12.3 一个反直觉的事实：`XACK` 不删消息
+
+`XACK` 只是把消息从"待确认列表（PEL）"里划掉，**消息本身还在 stream 里**，`XLEN` 一条不少。
+所以：
+
+- 消费成功后 `XLEN` 不降，不要以为 ACK 失败了；
+- 要清理 stream 用 `XTRIM` 或 `XDEL`，这是两件独立的事；
+- `XPENDING` 是排查"消息去哪了"的第一入口。
+
+### 12.4 `XREAD BLOCK` 为什么不能放 Tomcat 线程
+
+`XREAD ... BLOCK 3000` 在没有新消息时会**阻塞满 3 秒**才返回。
+如果直接在 `@GetMapping` 里调，就是占住一个 Tomcat 工作线程 3 秒。默认 200 个线程，
+只要 200 个并发长轮询，整个服务就没有线程处理别的请求了。
+
+实测对照（页面上能直接看到）：
+
+| 状态 | 响应时间 |
+| --- | --- |
+| 有积压消息 | 几十毫秒 |
+| 读光了 | **3000 ms**（等满超时） |
+
+正确做法是把阻塞读放在独立的消费者线程里（`ScheduledExecutorService` / 专门的 `Thread`），
+HTTP 接口只读内存里的结果。**这和 lab-web 里 SSE 的道理是同一个**：不要用业务线程等 I/O。
+
+### 12.5 死信队列要自己搬
+
+Redis 没有 RabbitMQ 的 DLX。做法是自己维护重试次数：
+
+```
+1. XPENDING 拿到"投递超过 N 秒还没 ACK"的消息
+2. 读它的重试次数（放在消息体的 retryCount 字段里，或单独一个 HASH）
+3. 没到上限 → XCLAIM 把 owner 改成自己，重新处理
+4. 到了上限 → XADD 到 dead-letter stream，再 XACK 原消息
+```
+
+实测时间线：第 1 轮失败 → 第 2 轮 `XCLAIM` 换消费者 → 第 3 轮达到 3 次 → 搬进死信 stream，
+原 stream 的 `XPENDING` 归 0、死信 `XLEN` +1。
+
+### 12.6 幂等消费的两种坑
+
+用 `SET NX` 去重：
+
+```java
+Boolean first = redis.opsForValue().setIfAbsent("consumed:" + bizId, "1", 24, TimeUnit.HOURS);
+if (!Boolean.TRUE.equals(first)) { return; }   // 重复消息，跳过
+doBusiness(bizId);
+```
+
+两个坑：
+
+1. **`SET NX` 成功但业务失败**：等于把这条消息标记成"处理过了"，后面重投会被跳过 → 数据丢了。
+   要么在 catch 里 `DELETE` 掉这个 key，要么把"去重标记"改成"状态机"（PENDING → DONE）。
+2. **`SET NX` 之后进程崩溃**：同上，消息再也不会被处理。所以去重 key 的 TTL 要小于消息的最长重投周期。
+
+页面上的 `fail-` 开头 bizId 会多出一行 `rolledBack`，就是演示第一个坑的正确处理。
+
+### 12.7 Redis 5.0.14 的版本差异（本机实测）
+
+代码里用到的三个命令本机版本没有，都换成了等价写法并在 Javadoc 标注：
+
+| 命令 | 需要版本 | 替代方案 |
+| --- | --- | --- |
+| `XADD ... NOMKSTREAM` | 6.2+ | 直接 `XADD` 让它自建 stream（生产上用 `NOMKSTREAM` 是为了防止拼错 key 造垃圾 stream） |
+| `XINFO STREAM FULL` | 6.0+ | 改用 `XPENDING` 拿消费组明细 |
+| `XAUTOCLAIM` | 6.2+ | 改用 `XCLAIM` 逐条抢 |
+
+`XGROUP CREATE ... MKSTREAM` 在 5.0 已有，可以放心用。
+
+### 12.8 这一章对应 JD 的哪条
+
+第 ⑤ 条的后半句："熟悉**消息队列或延迟队列**"。
+
+---
+
+## 第 13 章 lab-distributed：分布式系统的六个老问题
+
+`lab-distributed`（:8186）每个实验都是"错误做法 vs 正确做法"的真跑对照，不是画图。
+
+### 13.1 幂等：三种做法的账本对比
+
+同一个 `requestId` 打 5 次，扣款 100 元：
+
+| 做法 | 余额变化 | 实际扣款次数 |
+| --- | --- | --- |
+| **无幂等** | 250 → 150 → 50 → 余额不足 | 2 次（再多就扣崩了） |
+| **`SETNX` 去重** | 250 → 150 | 1 次，跳过 4 次 |
+| **状态机 + 结果缓存** | 250 → 150 | 1 次，另 4 次 `resultCacheHit=4` 且都返回**同一份结果** |
+
+第三种最容易被忽略：**幂等不只是"别重复执行"，还要"重复请求要拿到一致的结果"**。
+客户端重试是为了拿到结果，你返回"已处理"但它不知道扣了多少，它还是会继续重试。
+
+### 13.2 租约与归属：fencing token 是必须的
+
+分布式锁的经典错误是"锁过期了，但持有者还活着"：
+
+```
+t=0    instance-1 拿到锁（ttl 10s）
+t=10   锁过期（instance-1 的 GC 停了 12 秒，它自己不知道）
+t=10   instance-2 拿到锁
+t=11   instance-1 醒了，以为自己还持有锁，继续写存储   ← 数据被两个实例同时改
+```
+
+**fencing token** 的解法：每次发锁时递增一个单调数，写存储时带上它，存储端拒绝比当前值小的写入。
+
+```java
+// 抢锁：owner 里带 fencing 序号
+Boolean ok = redis.opsForValue().setIfAbsent(
+        "lease:" + resource,
+        owner + ":" + fencing,
+        ttl, TimeUnit.MILLISECONDS);
+
+// 写存储：存储端记 storeToken，只接受更大的
+if (fencing <= storeToken) { throw new LeaseLostException(); }
+```
+
+实测：3 个实例抢锁，`instance-1` 拿到 `fencing=1`；租约过期后 `instance-2` 拿到 `fencing=4`；
+"苏醒"的 `instance-1` 续租失败、释放失败、**写存储被拒绝 1 次**，`storeToken` 没被旧值污染。
+
+> 租约过期不代表旧的停了。**能拒绝旧持有者写入的，只有单调递增的 fencing token。**
+
+### 13.3 最终一致：跨库没有回滚，只有补偿
+
+Saga 式补偿的实测时间线：扣库存 → 扣余额（失败）→ 反向补偿把库存加回去 → 进 ZSET 重试队列。
+
+三个必须接受的现实：
+
+- **补偿不是回滚**：库存被加回去的那一刻，可能有别人刚买走，补偿会失败。所以要重试 + 人工兜底。
+- **补偿操作本身也必须幂等**（用同一个 `txId`）。
+- 页面上的 `replayed=true` 表示同一 `txId` 再请求不会重复扣——这就是 13.1 的幂等在这里的复用。
+
+### 13.4 超时与重试：为什么必须抖动
+
+三种策略在"下游 30% 失败"下的实测：
+
+| 策略 | 成功率 | 总尝试次数 |
+| --- | --- | --- |
+| 不重试 | 69.6% | 500 |
+| 固定间隔重试 | 96.4% | **698**（故障时是重试风暴） |
+| **指数退避 + 抖动** | 97.0% | 694，但**延迟被打散** |
+
+固定间隔的问题：下游刚恢复的瞬间，所有客户端**同时**重试，把它再打垮一次。
+抖动（jitter）把一个集中的波峰摊平成斜坡。
+
+熔断三态实测（`mode=down`）：
+
+| 状态 | 行为 |
+| --- | --- |
+| `CLOSED` | 正常放行，统计失败率 |
+| `OPEN` | 失败率超阈值 → **直接快速失败，不再请求下游**（14 次请求里 9 次被快速失败） |
+| `HALF_OPEN` | 冷却期后放一个探针请求，成功则回 `CLOSED`，失败则回 `OPEN` |
+
+### 13.5 服务发现：心跳 15s / 不健康 30s / 摘除 60s
+
+`DiscoveryClient` + `LoadBalancerClient` 在页面上真实列出 Nacos 里注册了哪些服务、每个几个实例、`host:port`、healthy 徽标。
+
+三个容易忽略的点：
+
+1. **负载均衡在客户端做**。网关拿到实例列表后自己选一个，不经过额外的 LB 进程。
+2. **客户端有本地缓存**。Nacos 挂了，已有实例列表还能用一会儿（这是可用性设计，不是 bug）。
+3. **摘除有延迟**。服务被 `kill -9` 后，要等心跳超时（默认 15s）+ 不健康判定（30s）+ 摘除（约 60s），
+   这期间网关可能还会把请求转发过去 → 所以必须**优雅停机**（`kill -15`，见 16.6）。
+
+### 13.6 分布式 ID：雪花的三个要点
+
+| 方案 | 特点 |
+| --- | --- |
+| `UUID` | 无序，128 位，做主键会让 B+ 树随机插入 |
+| Redis `INCR` | 严格递增，但**每次都要一次网络往返**，且 Redis 挂了发不出号 |
+| **雪花** | 41 位时间 + 10 位机器 + 12 位序列，本地生成无网络开销 |
+
+雪花的两个必做项：
+
+1. **时钟回拨检测**。本机实测：回拨 ≤5ms 就自旋等待，超过就抛异常拒绝发号——**宁可短暂不可用，也不能发重复 ID**。
+2. **别把理论上限当实测值**。50000 个 ID 压测曾被算出"500 万/秒"，超过了 12 位序列的物理上限
+   （409.6 万/秒）——那是毫秒计时器分辨率不够导致的虚高。现在越过上限时页面显示"理论上限"并标灰。
+
+### 13.7 一个真实的配置坑：`fail-fast` 默认 true
+
+`spring.cloud.nacos.discovery.fail-fast` 默认 `true`：注册失败会**带崩整个应用**。
+`lab-distributed` 已设为 `false`，理由：
+
+> 注册中心是**可用性依赖**，不是**启动依赖**。注册不上应该降级（自己跑着，别被发现），
+> 而不是整个进程退出。
+
+注意 `platform-gateway` 保持默认 `true`——因为网关没有下游可用时完全没意义，早失败反而正确。
+**这个选择要按服务角色分别判断，不能一刀切。**
+
+### 13.8 这一章对应 JD 的哪条
+
+第 ⑥ 条："熟悉分布式系统的常见问题：**幂等、租约与归属、最终一致、超时与重试、服务注册与发现**"。
+
+---
+
+## 第 14 章 lab-web：HTTP 与 SSE 的六个真问题
+
+`lab-web`（:8187）里的 SSE 是**真的 `SseEmitter`**，页面用的是原生 `new EventSource(...)`，不是轮询模拟。
+
+### 14.1 同步 vs 长轮询 vs SSE
+
+| 方式 | 首字节时间 | 连接数 | 服务端成本 |
+| --- | --- | --- | --- |
+| 同步请求 | 立即（但要等全部算完） | 每次一个 | 低 |
+| 长轮询 | 立即（但拿不到后续更新，要再发一次） | 频繁重建 | 中 |
+| **SSE** | 立即，之后**服务端主动推多条** | 一条长连接 | 低（但占住连接） |
+
+SSE 的本质是"一个不结束的 HTTP 响应体"，格式是纯文本：
+
+```
+data: {"n":1}\n\n
+data: {"n":2}\n\n
+```
+
+### 14.2 SSE 的三个必配项
+
+```java
+@GetMapping(value = "/web/sse", produces = MediaType.TEXT_EVENT_STREAM_VALUE)
+public SseEmitter sse() { ... }
+```
+
+| 配什么 | 不配会怎样 |
+| --- | --- |
+| `produces = text/event-stream` | 浏览器不认，`EventSource` 直接报错 |
+| `Cache-Control: no-cache` | 中间层缓存住响应，你看不到后续消息 |
+| **`X-Accel-Buffering: no`** | **nginx 会缓冲住整个响应**，直到连接关闭才一次性吐出来——**这是排查 SSE "不推送"最多的原因** |
+
+另外网关那条路由要 `response-timeout: 300000`（本工程已配）。Spring Cloud Gateway 默认 30 秒会把长连接掐断，
+现象是"刚连上 30 秒就断"。这个值和 SSE 的生命周期直接相关，见 5.4 的 per-route metadata。
+
+`setTimeout`（SseEmitter 超时）也要设，否则连接永远不释放。
+
+### 14.3 背压：SSE 没有原生背压
+
+客户端消费慢 → 服务端还在往里写 → 内存里的缓冲区无限涨 → OOM。
+
+**SSE 的协议层没有背压机制**（不像 TCP 有滑动窗口）。必须自己兜：
+
+```java
+// 有界队列 + 满了丢最旧
+if (!queue.offer(event)) { queue.poll(); queue.offer(event); dropped++; }
+```
+
+页面上的"慢消费者"实验能看到 `dropped` 计数上升。**丢数据是可接受的，OOM 不是。**
+
+### 14.4 超时链路：谁先触发
+
+三层超时同时存在：
+
+| 层 | 参数 | 作用 |
+| --- | --- | --- |
+| 连接 | `connectTimeout` | TCP 握手阶段 |
+| 读 | `readTimeout` | 等对方第一个字节 |
+| 异步 | `asyncTimeout` | Servlet 异步请求的总时长 |
+
+**原则：内层必须比外层短**。否则外层先超时，你根本看不到内层真实的错误信息，
+日志里全是"gateway timeout"而不是"下游 DB 慢"。这也是 5.4 里给 AI 单独配 180 秒而全局 300 秒的原因。
+
+### 14.5 Keep-Alive 与"按连接限流"
+
+用 `getRemotePort()` 去重可以数出真实连接数。实测：连续 10 次请求只用了 1 个 TCP 连接。
+
+**副作用**：如果你按"连接数"做限流，Keep-Alive 会让它完全失效——一个连接可以打无限次请求。
+按连接限流只适合"防资源耗尽"，防刷必须按 IP / token / 接口计数。
+
+### 14.6 线程池参数：`commonPool` 是陷阱
+
+| 配置 | 现象 |
+| --- | --- |
+| 4 线程 | 8 个并发请求，后 4 个明显排队 |
+| 32 线程 | 全部并进，但线程数超过数据库连接池，迟早卡在拿连接 |
+| **有界队列 + `CallerRunsPolicy`** | 队列满时由调用线程自己执行 → **自动降速**，不会无限堆积 |
+| **`CompletableFuture` 不传 Executor** | 用 `ForkJoinPool.commonPool()`，**被别的任务拖慢**（并行度默认 CPU-1） |
+
+最后一条最隐蔽：整个 JVM 只有一个 `commonPool`，你的业务和别人的流处理抢同一批线程。
+
+### 14.7 HTTP 细节
+
+- **charset 决定 body 怎么解码**。`Content-Type: application/json` 不带 charset 时按 UTF-8，
+  但 `text/plain` 不带 charset 在部分客户端按 ISO-8859-1 —— 这就是本工程踩过的 PowerShell
+  `Invoke-WebRequest` 把中文发成 `?????` 的原因（见 19.10）。
+- **`X-Forwarded-For` 可以伪造**，只能用于打日志排查，**不能用来做安全判断**。
+  要拿真实 IP 得靠反向代理的 `set_real_ip_from` + 可信代理链。
+
+### 14.8 这一章对应 JD 的哪条
+
+第 ⑥ 条："熟悉 **HTTP / SSE** 等网络编程，熟练使用 **Java 并发包**下的常用基础设施"
+（并发部分见 14.6）。
+
+---
+
+## 第 15 章 lab-spring：Spring 的六个"用错不报错"
+
+`lab-spring`（:8188）不抄文档。它把每个结论都在运行期**实测出来**，页面显示真实数字和真实异常报文。
+
+### 15.1 生命周期：`BeanPostProcessor` 把初始化回调夹在中间
+
+12 步时间轴（页面按真实调用顺序画，蓝 = Spring 调的，琥珀 = 你的代码）：
+
+```
+BeanNameAware
+BeanFactoryAware
+ApplicationContextAware
+BeanPostProcessor.postProcessBeforeInitialization   ← 第一夹
+@PostConstruct
+InitializingBean.afterPropertiesSet
+initMethod（@Bean(initMethod=...)）
+BeanPostProcessor.postProcessAfterInitialization    ← 第二夹
+SmartInitializingSingleton
+ContextRefreshedEvent
+ApplicationRunner
+```
+
+实现方式是自己写一个 `BeanPostProcessor` 记录时间戳，**夹住三个初始化回调**：
+
+```java
+public Object postProcessBeforeInitialization(Object bean, String name) {
+    recorder.mark(name, "postProcessBeforeInitialization");
+    return bean;
+}
+```
+
+**为什么这个顺序重要**：`@PostConstruct` 里拿不到被后置处理器增强过的对象（那是第二夹之后的事），
+所以在 `@PostConstruct` 里调本类的 `@Transactional` 方法**一定不走代理**。
+
+### 15.2 依赖注入：同类型多个 Bean 的五种处理
+
+| 方式 | 结果 |
+| --- | --- |
+| 字段名兜底（`paymentGateway paymentGateway` + Bean 名 `paymentGateway`） | 按名字匹配 |
+| `@Qualifier("alipayGateway")` | 显式指定 |
+| `List<PaymentGateway>` | **全部注入**，顺序是 Bean 定义顺序 |
+| **`Map<String, PaymentGateway>`** | **key = Bean 名，value = 实例** ← 策略模式的标准写法 |
+| `ObjectProvider<PaymentGateway>` | 延迟解析，可遍历，可给默认值 |
+
+按类型直接取 `PaymentGateway` 会抛：
+
+```
+NoUniqueBeanDefinitionException: expected single matching bean but found 4:
+  alipayGateway, mockGateway, paymentGateway, wechatGateway
+```
+
+页面上显示的就是这条真实报文。
+
+> `Map<String, T>` 是 Spring 里实现策略模式的**最简方式**：新增一个策略只需加一个 `@Component`，
+> 注册表自动更新，一行 `if/else` 都不用写。
+
+### 15.3 自动装配：自己写一个 starter
+
+`META-INF/spring.factories`：
+
+```properties
+org.springframework.boot.autoconfigure.EnableAutoConfiguration=\
+com.example.cloud.lab.spring.config.MaybeAutoConfiguration
+```
+
+`MaybeAutoConfiguration` 里两个关键注解：
+
+```java
+@Configuration
+@ConditionalOnProperty(name = "integrated.spring.greeting.mode", havingValue = "custom")
+public class MaybeAutoConfiguration {
+    @Bean
+    @ConditionalOnMissingBean(GreetingService.class)     // ← 灵魂
+    public GreetingService customGreeting() { ... }
+}
+```
+
+**`@ConditionalOnMissingBean` 是整个自动装配体系的灵魂**：它让用户的定义优先于框架的默认值。
+所有官方 starter 都靠这一条保证"可覆盖"。页面上能看到：
+
+- 当前生效的是 `default` 还是 `custom`（由 yml 切换）；
+- `spring.factories` 里**全部** `EnableAutoConfiguration` 条目（本模块那条高亮 `▶`）；
+- 每个 `@Conditional*` 的判定结果。
+
+### 15.4 设计模式在本工程里的真实位置
+
+不举"动物叫"的例子，全部指向本项目真实代码：
+
+| 模式 | 位置 |
+| --- | --- |
+| **策略** | `TwoLevelCacheManager.get(name, key, type, Supplier<V> loader)` —— 装载策略由调用方传入 |
+| **模板方法** | `CommandHandler extends SimpleChannelInboundHandler<String>` —— 父类定骨架，子类填 `channelRead0` |
+| **装饰器** | `ToolCallNudgeModel` 包 `ToolCallTextRecoveryModel` 包真模型 |
+| **责任链** | Netty `ChannelPipeline` 的 5 个 handler |
+| **工厂** | `AiConfig.buildDelegate(props)` 按 `provider` 造模型 |
+| **建造者** | `ServerBootstrap.group(...).channel(...).option(...).childOption(...)` 链式 |
+| **单例** | Spring 默认作用域（本项目所有 `@Component`/`@Service`） |
+| **观察者** | `RedisMessageListenerContainer` 订阅 `integrated:cache:evict` |
+| **代理** | AOP 与 `@Transactional` 的 CGLIB 代理 |
+| **享元** | `Netty` 的 `ByteBuf` 池化分配器（`PooledByteBufAllocator` 默认开启） |
+
+页面每张卡可点开，给"不用它会怎样" + 文字版 UML。
+
+### 15.5 AOP 与代理：两种代理的实测差别
+
+页面上 `proxyClass` 字段直接显示：
+
+```
+com.example.cloud.lab.spring.service.aop.BusinessService$EnhancerBySpringCGLIB$8f3c1a2e
+```
+
+- **有接口时默认 JDK 动态代理**，无接口时用 CGLIB（Spring Boot 2.x 默认 `proxyTargetClass=true`，一律 CGLIB）。
+- **`private` 方法不能代理**：子类无法覆写 `private`，所以切面永远不触发。
+- **`this` 自调用绕过代理**：`a();` 在类内部直接调用，不走代理对象，**`@Transactional` 因此失效**。
+
+修法两种：把方法挪到另一个 Bean，或者注入自己（`@Lazy` 自注入）/ `AopContext.currentProxy()`。
+
+### 15.6 `@Transactional` 的六种失效（页面每张卡都有 before/after 数字）
+
+| 失效原因 | 现象 |
+| --- | --- |
+| **自调用**（`this.method()`） | 异常抛了但数据已提交 |
+| **`private` / `final` 方法** | 切面没进去，等于没加注解 |
+| **异常被 catch 吞掉** | 方法正常返回 → 提交 |
+| **checked 异常** | 默认只回滚 `RuntimeException` 和 `Error`，`IOException` 不回滚 |
+| **加在接口上** | CGLIB 代理不读接口注解 → 失效 |
+| **跨线程** | 事务绑定在 `ThreadLocal` 上，子线程是另一个事务 |
+
+```java
+@Transactional(rollbackFor = Exception.class)   // ← 要覆盖 checked 异常必须显式写
+```
+
+本模块的 `TxDemoService`（714 行）用"手动 begin/commit/rollback + ThreadLocal 挂起账本"
+等价模拟了六种场景，每张卡的 `result`/`badge` 都是运行期真算出来的（`rolled = before == after`），
+不是写死的文案。
+
+> **本工程真实踩过这条**：`AuthService.login` 曾经加了
+> `@Transactional(rollbackFor = Exception.class)`，导致"先写失败计数再抛 `ApiException`"被回滚，
+> **账号锁定功能从来没生效过**（详见 9.6）。
+
+### 15.7 这一章对应 JD 的哪条
+
+第 ② 条："代码功底扎实，熟悉 Java 与 **Spring Boot / Spring Cloud**，熟练掌握**面向对象设计和常用设计模式**，
+**源码阅读能力强**"。
+
+---
+
+## 第 16 章 lab-ops：不用 actuator，手写一遍可观测
+
+本机本地仓库**没有** `spring-boot-starter-actuator:2.7.18`、没有 `micrometer-registry-prometheus`、
+没有 SkyWalking。所以这一层全部手写——**反而更容易看清原理**。
+
+### 16.1 指标：四种类型的语义
+
+| 类型 | 语义 | 例子 |
+| --- | --- | --- |
+| **Counter** | 只增不减 | `http_requests_total` |
+| **Gauge** | 可增可减的瞬时值 | `queue_size`、`heap_used` |
+| **Timer** | 记录耗时分布，能算 P50/P90/P99 | 接口耗时（实测 26 条序列） |
+| **Histogram** | 固定桶计数 | 按 10ms/50ms/100ms/500ms/1s 分桶 |
+
+`/ops/metrics/prometheus` 输出的是**标准 Prometheus exposition 文本格式**：
+
+```
+# HELP http_requests_total Total HTTP requests
+# TYPE http_requests_total counter
+http_requests_total{path="/ops/state",status="200"} 4
+```
+
+看过一次就明白那个格式多简单：`# HELP` / `# TYPE` + 一行一个样本。
+
+**高基数是 Prometheus 的头号杀手**：如果把 `userId` 放进标签，几万个用户就是几万条时间序列，
+Prometheus 直接被打死。标签只能是**有限枚举**（path、status、method）。
+
+### 16.2 链路追踪：`ThreadLocal` 不会自动跨线程
+
+```java
+private static final ThreadLocal<Trace> CURRENT = new ThreadLocal<Trace>();
+```
+
+`TraceFilter` 从请求头读 `X-Trace-Id`（没有就生成），放进 `ThreadLocal`，响应时写回。
+
+**两个必须知道的坑**：
+
+1. **`ThreadLocal` 不跨线程**。页面上的 `/ops/trace/async` 实测对照：
+   - 不传递：子线程里 `traceId = "-"`（断链）
+   - 传递：`Tracer.wrap(Runnable)` 手动把 `Trace` 塞进子线程
+2. **`finally` 必须 `remove()`**。Tomcat 线程池复用，不 remove 的话下一个请求会读到上一个请求的 traceId
+   → **日志串号，排查时看到的是别人的链路**。
+
+### 16.3 结构化日志：MDC 也是 `ThreadLocal`
+
+单行 JSON 日志：
+
+```json
+{"ts":"2026-12-01T11:20:01.234","level":"INFO","traceId":"a1b2...","spanId":"c3d4","logger":"...","msg":"...","kv":{}}
+```
+
+MDC（Mapped Diagnostic Context）底层同样是 `ThreadLocal`，所以**一样有跨线程和泄漏问题**。
+页面上 `/ops/log/mdc` 切到子线程后 MDC 是空的，现场把这件事演示出来了。
+
+### 16.4 健康检查：liveness 与 readiness 必须分开
+
+| 端点 | 语义 | 依赖挂了怎么办 |
+| --- | --- | --- |
+| `/ops/health/live` | **进程还活着吗** | **必须保持 200** |
+| `/ops/health/ready` | **能接流量吗** | 返回 503 |
+
+实测：停掉 Nacos 时 `/ops/health/ready` → **503**，而 `/ops/health/live` 仍然 **200**。
+
+**为什么这个区分是生死攸关的**：如果只有一个健康端点且依赖挂了它返回失败，K8s 会认为容器挂了 →
+**不停地重启容器** → 依赖恢复后你的服务还在重启循环里。正确做法是 readiness 摘流量、liveness 保持存活。
+
+页面上 disk / nacos / redis 三个探针各显示耗时与红绿徽标（实测 26ms / 1ms / 3ms）。
+
+### 16.5 JVM 自查：不用 arthas 也能看
+
+| 接口 | 内容 |
+| --- | --- |
+| `/ops/runtime` | 堆 22.9M/244M(9.4%)、非堆 88.1M、GC 25 次累计 381ms(0.16%)、16 核 |
+| `/ops/runtime/threads` | 175 线程按 `RUNNABLE`/`WAITING`/`TIMED_WAITING` 分组，死锁数 0 |
+| `/ops/runtime/thread-dump` | 5 万字符纯文本线程栈，等价于 `jstack` |
+
+死锁检测就是一行：
+
+```java
+long[] deadlocked = ManagementFactory.getThreadMXBean().findDeadlockedThreads();
+```
+
+### 16.6 部署脚本：为什么必须 `kill -15` 不能 `kill -9`
+
+`deploy/` 下 7 个真实文件（不是伪代码）：`start-service.sh`、`stop-service.sh`、`healthcheck.sh`、
+`log-rotate.sh`、`Dockerfile`、`docker-compose.yml`、`README.md`。
+
+**`kill -9`（SIGKILL）的后果**：进程立刻死，`@PreDestroy` 不执行、Nacos 的注销请求发不出去 →
+注册中心里留下一个**幽灵实例**，网关还会往它转发请求，要等约 60 秒才被摘除。
+**这 60 秒里用户看到的是随机的 502。**
+
+```bash
+# 正确
+kill -15 $PID
+for i in $(seq 1 30); do kill -0 $PID 2>/dev/null || break; sleep 1; done
+kill -9 $PID 2>/dev/null   # 只在 30 秒还没退时才强杀
+```
+
+### 16.7 目录穿越：白名单不是可选项
+
+`/ops/deploy/scripts/{name}` 读文件，白名单挡掉 `evil.sh` 和 `../pom.xml`，都返回 **400 且不回显路径**：
+
+```java
+if (!ALLOWED.contains(name)) { throw ApiException.badRequest("不允许读取该文件"); }
+```
+
+**把用户输入拼进文件路径 = 目录穿越**。哪怕只是"读个脚本"，`../../etc/passwd` 也能读。
+
+### 16.8 这一章对应 JD 的哪条
+
+第 ⑦ 条："熟悉 **Linux 与 Shell 脚本**，熟悉 Git 工作流和 CI/CD，能独立完成服务部署，
+并借助**日志和 APM**（如 SkyWalking）排查问题"。
+
+---
+
+## 第 17 章 数据层全景：MySQL / Redis / Caffeine 各管什么
+
+### 17.1 三层职责划分
 
 | 存储 | 存什么 | 断电会怎样 | 谁在用 |
 | --- | --- | --- | --- |
@@ -2758,14 +3549,15 @@ private int httpPort;
 2. 需要跨实例共享吗？→ 需要 → Redis（或 MySQL）；不需要 → Caffeine 就够。
 3. 能接受多旧？→ 决定 TTL。
 
-### 11.2 database-per-service
+### 17.2 database-per-service
 
 | 服务 | 库 | 表 |
 | --- | --- | --- |
-| yqt | `integrated_yqt` | `yqt_notification`、`yqt_process_state`、`yqt_employee_dir` |
-| masterdata | `integrated_masterdata` | `ORG_ORGANIZATION`、`ORG_EMPLOYEE`、`ORG_EMP_TENURE`、`ORG_EMPORG`、`INTEGRATED_SEQ` |
-| auth | `integrated_cloud` | `auth_user`、`auth_org`、`auth_role`、`auth_perm`、`auth_user_role`、`auth_role_perm` |
-| netty | **无** | 故意的：这个服务是 Netty 实验台，不接数据库，免得"连不上库起不来"干扰实验（见第 10 章） |
+| app-yqt | `integrated_yqt` | `yqt_notification`、`yqt_process_state`、`yqt_employee_dir` |
+| app-masterdata | `integrated_masterdata` | `ORG_ORGANIZATION`、`ORG_EMPLOYEE`、`ORG_EMP_TENURE`、`ORG_EMPORG`、`INTEGRATED_SEQ` |
+| lab-auth | `integrated_cloud` | `auth_user`、`auth_org`、`auth_role`、`auth_perm`、`auth_user_role`、`auth_role_perm` |
+| lab-netty | **无** | 故意的：Netty 实验台不接数据库，免得"连不上库起不来"干扰实验（见第 10 章） |
+| lab-redis / lab-mq / lab-distributed / lab-web / lab-spring / lab-ops | **无** | 学习台只用 Redis 或纯内存，不引 datasource——少一个依赖就少一类启动失败 |
 
 **没有跨库 JOIN、没有分布式事务**——这是拆分后能保持简单的关键。
 如果两个服务要互相读数据，走 HTTP 接口（AI 服务调 masterdata 的 `/api/masterdata/*` 就是例子），而不是直接读对方库。
@@ -2782,7 +3574,7 @@ spring:
 
 → **服务启动自动建表/补种子，且可重复执行**。这让"换台机器拉起整套系统"变成一次 `run.bat`。
 
-### 11.3 Redis 的七个 key 空间
+### 17.3 Redis 的七个 key 空间
 
 | key / 频道 | 类型 | 用途 | TTL |
 | --- | --- | --- | --- |
@@ -2797,7 +3589,20 @@ spring:
 **命名规范**：`integrated:` 前缀 + 服务名 + 语义 + ID。
 好处是运维可以直接 `redis-cli --scan --pattern 'integrated:ai:*'` 只看某个服务的键。
 
-### 11.4 Nacos 注册中心
+**lab 层自己的 key 空间**（全部以 `lab:` 开头，和业务 keyspace 完全分开）：
+
+| key pattern | 由谁用 | 用途 |
+| --- | --- | --- |
+| `lab:keydesign:*` | lab-redis | 11.1 的 key 设计对照（good / bad 两组） |
+| `lab:lua:*` | lab-redis | 11.2 的库存与销量计数 |
+| `lab:pipeline:*` | lab-redis | 11.3 的批量写入样本 |
+| `lab:delay:queue` / `lab:delay:fired` | lab-redis | 11.4 的 ZSET 延迟队列 |
+| `integrated:mq:*` | lab-mq | 12.x 的六个实验（stream / group / dead-letter / idempotent） |
+
+> 分成两段前缀的好处：`redis-cli --scan --pattern 'lab:*'` 一次清掉所有学习数据，
+> 不会误删 `integrated:yqt:token` 这种生产数据。lab-redis 的 `/redis/admin/reset` 就只删 `lab:*`。
+
+### 17.4 Nacos 注册中心
 
 ```yaml
 spring:
@@ -2808,18 +3613,19 @@ spring:
         namespace: public
 ```
 
-6 个服务全部注册，网关用 `lb://服务名` 做客户端负载均衡。
+**13 个服务全部注册**（都能被网关 `lb://服务名` 找到），实际同时启动数受内存限制——见 19.3 的分组启动。
 
 ```bash
 curl "http://127.0.0.1:8848/nacos/v1/ns/service/list?pageNo=1&pageSize=20&namespaceId=public"
-# {"count":5,"doms":["integrated-ai-service","integrated-yqt-service","integrated-masterdata-service",
-#                    "integrated-auth-service","integrated-gateway"]}
+# {"count":13,"doms":["lab-ai","app-yqt","app-masterdata","lab-auth",
+#                      "platform-gateway","lab-netty","lab-redis","lab-mq",
+#                      "lab-distributed","lab-web","lab-spring","lab-ops"]}
 ```
 
 **一个容易忽略的对齐**：`spring.application.name` 必须与网关 `uri: lb://<name>` 里的名字**逐字一致**。
 写错的表现是网关报 `503 Service Unavailable` + 日志 `Unable to find instance for xxx`。
 
-### 11.5 每个服务需要什么环境（依赖矩阵）
+### 17.5 每个服务需要什么环境（依赖矩阵）
 
 这一节的内容**全部是实测出来的**，不是看 pom 推的。方法：给每个服务用空闲高位端口另起一个 jar，把目标中间件指向一个死端口（`--spring.redis.port=6399`、`--spring.cloud.nacos.discovery.server-addr=127.0.0.1:18848`、把 datasource url 改成不存在的库），**启动后等 20 秒以上**再判断"进程是否还活着 / 端口是否还在监听 / 健康检查是否 200"。
 
@@ -2827,23 +3633,29 @@ curl "http://127.0.0.1:8848/nacos/v1/ns/service/list?pageNo=1&pageSize=20&namesp
 
 | 服务 | 端口 | Nacos | MySQL | Redis | 其它 | 一句话 |
 |---|---|---|---|---|---|---|
-| integrated-gateway | 8088 | **必需** | 不需要 | **不需要** | JDK 1.8 | pom 里就没有 `spring-boot-starter-data-redis`，日志里连"两级缓存初始化"都不出现 |
-| integrated-yqt-service | 8081 | **必需** | **必需** `integrated_yqt` | 需要（软） | JDK 1.8 | 待办/通知/员工目录都落库 |
-| integrated-masterdata-service | 8082 | **必需** | **必需** `integrated_masterdata` | 需要（软） | JDK 1.8 | 四张 `ORG_*` + 号段表 |
-| integrated-ai-service | 8083 | **必需** | 不需要 | 需要（软） | Ollama 11434（仅 `provider=local`） | 会话记忆 `RedisChatMemoryStore` 与工具缓存都在 Redis；yml 里没有 datasource |
-| integrated-auth-service | 8084 | **必需** | **必需** `integrated_cloud` | 需要（软） | JDK 1.8 | 六张 `auth_*` 表 |
-| integrated-netty-service | 8085 + TCP 9098/9099 | **必需** | 不需要 | 不需要 | JDK 1.8 | 不引 common，所以也没有 Caffeine/Redis；用 `ApplicationReadyEvent` 起两条 TCP 服务 |
+| platform-gateway | 8088 | **必需** | 不需要 | **不需要** | JDK 1.8 | pom 里就没有 `spring-boot-starter-data-redis`，日志里连"两级缓存初始化"都不出现 |
+| app-yqt | 8081 | **必需** | **必需** `integrated_yqt` | 需要（软） | JDK 1.8 | 待办/通知/员工目录都落库 |
+| app-masterdata | 8082 | **必需** | **必需** `integrated_masterdata` | 需要（软） | JDK 1.8 | 四张 `ORG_*` + 号段表 |
+| lab-ai | 8083 | **必需** | 不需要 | 需要（软） | Ollama 11434（仅 `provider=local`） | 会话记忆 `RedisChatMemoryStore` 与工具缓存都在 Redis；yml 里没有 datasource |
+| lab-auth | 8084 | **必需** | **必需** `integrated_cloud` | 需要（软） | JDK 1.8 | 六张 `auth_*` 表 |
+| lab-netty | 8085 + TCP 9198/9199 | **必需** | 不需要 | 不需要 | JDK 1.8 | 不引 common，所以也没有 Caffeine/Redis；用 `ApplicationReadyEvent` 起两条 TCP 服务 |
+| lab-redis | 8184 | **必需** | 不需要 | **必需** | JDK 1.8 | 整个模块就是 Redis 实验；Redis 挂了实验全部无意义 |
+| lab-mq | 8185 | **必需** | 不需要 | **必需** | JDK 1.8 | 用 Redis Stream 当 MQ；`/mq/state` 例外地**在 Redis 挂了时仍返回 200**，错误原文放 `data.redisError` |
+| lab-distributed | 8186 | 需要（已设 `fail-fast: false`） | 不需要 | **必需** | JDK 1.8 | 幂等/租约/Saga/雪花 ID 全用 Redis；注册失败不影响启动 |
+| lab-web | 8187 | **必需** | 不需要 | 不需要 | JDK 1.8 | 纯内存 + `SseEmitter`，不碰任何外部存储 |
+| lab-spring | 8188 | **必需** | 不需要 | 不需要 | JDK 1.8 | 纯内存；事务实验用"内存账本"模拟，正是为了能演示失效场景 |
+| lab-ops | 8189 | **必需** | 不需要 | 不需要 | JDK 1.8 | 手写指标/链路；健康检查会探 Nacos 与磁盘，探针失败只影响 `/ops/health/ready` |
 
-`integrated-common` 是 jar 库，**不单独启动**，被四个业务服务依赖。
+`platform-common` 是 jar 库，**不单独启动**，被四个业务服务依赖。
 
 #### 三个中间件的"硬度"不一样，这个区别很重要
 
 | 中间件 | 硬度 | 挂了会怎样 | 现场证据 |
 |---|---|---|---|
-| **Nacos** 8848+9848 | 硬依赖，6 个服务全中 | 六个服务**一个都起不来**；gateway 更迷惑——端口监听约 30 秒后才退出 | `NacosServiceRegistry.register` 抛 `NacosException: Client not connected, current status:STARTING` |
+| **Nacos** 8848+9848 | 硬依赖，**13 个服务全中**（`lab-distributed` 是被 teammate 单独设成 `fail-fast: false` 的例外） | 全部起不来；gateway 更迷惑——端口监听约 30 秒后才退出 | `NacosServiceRegistry.register` 抛 `NacosException: Client not connected, current status:STARTING` |
 | **MySQL** 3306 | 硬依赖，3 个带 datasource 的服务 | 2 秒内退出 | `spring.sql.init.mode=always` 在启动期建表 → 连不上库 → `HikariPool - Exception during pool initialization` → `Failed to execute database script` → `Application run failed` |
 | **Redis** 6379 | **软依赖** | 进程照常起、接口照常 200，退化成本地缓存 + 直查库；只有跨实例失效广播失效 | 见 4.8「Redis 挂掉时会发生什么」 |
-| **Ollama** 11434 | 软依赖，且只在 ai-service 且 `provider=local` 时 | 进程不受影响、`/ai/state` 仍 200，只有发对话返回 `ConnectException: Failed to connect to /127.0.0.1:11434` | `provider=mock` 时完全不需要 Ollama |
+| **Ollama** 11434 | 软依赖，且只在 lab-ai 且 `provider=local` 时 | 进程不受影响、`/ai/state` 仍 200，只有发对话返回 `ConnectException: Failed to connect to /127.0.0.1:11434` | `provider=mock` 时完全不需要 Ollama |
 
 这个"硬度分层"其实是设计的意图：**注册中心与数据库是启动必需品，缓存不是**。所以 Redis 那一层的所有代码路径（`TwoLevelCacheManager` 的读写、`SessionService` 的本机兜底、失效广播）都必须能吞掉连接异常——这也是 4.x 那两个缺陷值得写进总账的原因：它们把这个意图破坏了。
 
@@ -2853,7 +3665,7 @@ curl "http://127.0.0.1:8848/nacos/v1/ns/service/list?pageNo=1&pageSize=20&namesp
 --spring.cloud.nacos.discovery.enabled=false
 ```
 
-实测六个服务都 alive / listen / HTTP 200。代价是没有服务发现，网关的 `lb://` 路由会失败，只能直连各服务端口调单个服务。
+实测所有服务都 alive / listen / HTTP 200。代价是没有服务发现，网关的 `lb://` 路由会失败，只能直连各服务端口调单个服务。
 
 另一种写法（保留注册代码路径但指向不存在的地址）也实测有效：
 
@@ -2869,7 +3681,7 @@ curl "http://127.0.0.1:8848/nacos/v1/ns/service/list?pageNo=1&pageSize=20&namesp
 
 ---
 
-## 第 12 章 踩坑总账（按现象索引）
+## 第 18 章 踩坑总账（按现象索引）
 
 排查时按"看到什么"查这张表，再去对应章节看详情。
 
@@ -2889,20 +3701,20 @@ curl "http://127.0.0.1:8848/nacos/v1/ns/service/list?pageNo=1&pageSize=20&namesp
 | 12 | 多轮会话里编造不存在的员工 | 历史消息诱导跳过工具 | `ToolCallNudgeModel` 强制重试 + 固定兜底文案 | 8.5D |
 | 13 | 回答里出现"我需要先调用 findOrg" | 把重试结果当回答返回 | 两次都不调 → 固定兜底文案 | 8.5D |
 | 14 | 工具重载报 `Tools are currently not supported` | 自定义模型没重写 default 的带工具重载 | 重写 `generate(messages, specs)` | 8.6 |
-| 15 | `UnknownHostException: integrated-masterdata-service` | 缺 `spring-cloud-starter-loadbalancer`（缺它**不报错**） | 补依赖 | 8.9E |
+| 15 | `UnknownHostException: app-masterdata` | 缺 `spring-cloud-starter-loadbalancer`（缺它**不报错**） | 补依赖 | 8.9E |
 | 16 | `JSONObject cannot be cast to JSONArray` | `/api/masterdata/tenures` 返回的是 Map（按工号为键） | `parseObject` 后遍历 keySet | 8.9F |
 | 17 | 序列号重复 | `SELECT SEQ_VAL` + `UPDATE` 有竞态 | `SET SEQ_VAL = LAST_INSERT_ID(SEQ_VAL+1)` | 7.5 |
 | 18 | 机构树层级错乱 | 子单位先于父单位重建 ORGSEQ | 按 `levelOf(orgPath)` 升序 | 7.2 |
 | 19 | 机构列表有人、树里没人 | 没同步 `ORG_EMPORG` | `syncEmpOrg(isMain='y')` | 7.3 |
 | 20 | 一次数据不全把所有员工归属清空 | 单位解析不到时清了 `unitCode` | COALESCE 语义保留原值 | 7.3 |
-| 21 | `-pl` 单模块构建找不到 `integrated-common` | 公共库没 install | 加 `-am` | 3.3 |
+| 21 | `-pl` 单模块构建找不到 `platform-common` | 公共库没 install | 加 `-am` | 3.3 |
 | 22 | 别的模块拿不到 `@Configuration` | Spring Boot 不扫描其它 jar | `META-INF/spring.factories` | 3.4 |
 | 23 | 网关起不来 / 容器被顶掉 | 网关（WebFlux）依赖了带 servlet-web 的 common | 网关不依赖 common | 2.2 |
-| 24 | 日志中文乱码 | `-Dfile.encoding=UTF-8` 写在 `-jar` 之后 | 放到 `-jar` 之前 | 13.4 |
-| 25 | `.bat` 里 `cd /d %~dp0` 失效、报 `'/' is not recognized` | `chcp 65001` + UTF-8 中文导致字节偏移错乱 | `.bat` 一律纯 ASCII | 13.4 |
-| 26 | 用 PowerShell 改 java/yml 后中文全成乱码 / 带 BOM | PS 5.1 按 GBK 读 UTF-8，`Set-Content -Encoding UTF8` 又加 BOM | 用编辑器工具改；BOM 用 `WriteAllBytes($f,$b[3..])` 剥 | 13.4 |
-| 27 | `timeout` 在批处理里报 `Input redirection is not supported` | stdin 被重定向 | 用 `ping -n N 127.0.0.1 >nul` 等待 | 13.4 |
-| 28 | `mvn` 打包报 `Unable to rename '…jar' to '…jar.original'` | 旧进程还占用着 jar | 先 `stop.bat` 再打包 | 13.4 |
+| 24 | 日志中文乱码 | `-Dfile.encoding=UTF-8` 写在 `-jar` 之后 | 放到 `-jar` 之前 | 19.4 |
+| 25 | `.bat` 里 `cd /d %~dp0` 失效、报 `'/' is not recognized` | `chcp 65001` + UTF-8 中文导致字节偏移错乱 | `.bat` 一律纯 ASCII | 19.4 |
+| 26 | 用 PowerShell 改 java/yml 后中文全成乱码 / 带 BOM | PS 5.1 按 GBK 读 UTF-8，`Set-Content -Encoding UTF8` 又加 BOM | 用编辑器工具改；BOM 用 `WriteAllBytes($f,$b[3..])` 剥 | 19.4 |
+| 27 | `timeout` 在批处理里报 `Input redirection is not supported` | stdin 被重定向 | 用 `ping -n N 127.0.0.1 >nul` 等待 | 19.4 |
+| 28 | `mvn` 打包报 `Unable to rename '…jar' to '…jar.original'` | 旧进程还占用着 jar | 先 `stop.bat` 再打包 | 19.4 |
 | 29 | 改角色权限后，在线用户全部 401 | 用"踢会话"实现权限生效，多标签页还踢不干净 | 拦截器每请求 `resolve` 权限包，只失效缓存不删会话 | 9.5 |
 | 30 | 密码连续错 5 次也不锁账号 | `@Transactional` + "先写计数再抛异常" → 计数被回滚 | 去掉该方法的事务注解 | 9.6 |
 | 31 | jar 里的 `rbac.html` 一直是旧版 | Maven 资源插件按时间戳判断，源文件比 target 副本旧就跳过复制 | 删 `target/classes/static/rbac.html` 再 package | 9.8 |
@@ -2912,16 +3724,21 @@ curl "http://127.0.0.1:8848/nacos/v1/ns/service/list?pageNo=1&pageSize=20&namesp
 | 35 | `state` 里 `connections=1`，但 `broadcast` 返回 `sent=0`、socket 收不到广播 | `ChannelGroup` 从来没 `add` 过（一直是空集合），连接数是 `ServerStats` 另算的，两套计数互相矛盾 | `channelActive` 里 `channels.add(ctx.channel())`（关闭时 ChannelGroup 自己会移除） | 10.7 |
 | 36 | 第一条 TCP 命令必失败（`ERR:unknown command [\uFEFFPING]`），后续都正常 | .NET `StreamWriter` 在流开头写 UTF-8 BOM（`EF BB BF`），`String.trim()` 只处理 ≤0x20，去不掉 `U+FEFF` | 协议层加 `stripBom(line)`，首字符是 `\uFEFF` 就 `substring(1)` | 10.7 |
 | 37 | 并发实验数字对、但结论文案胡说（把 2 线程分担讲成"比串行快"） | 用 `max`（已含排队时间）当单条基准，`max × 轮次` 比实测大好几倍 | 基准改用 `min`（没排队的那个样本） | 10.5 |
-| 38 | 页面显示的 `httpPort` 与实际不符 | `System.getProperty("server.port")` 在端口来自 `application.yml` 时返回 `null`，代码悄悄退回默认值 | 改 `@Value("${server.port:8085}")` | 10.7 |
-| 39 | 判断 Netty 服务就绪时"看起来启动成功、实际 TCP 没起" | HTTP 8085 先 LISTEN，9098/9099 要等 `ApplicationReadyEvent` 才绑端口 | 就绪判据探 **9099**，不要探 8085 | 10.3 |
+| 38 | 页面显示的 `httpPort` 与实际不符 | `System.getProperty("server.port")` 在端口来自 `application.yml` 时返回 `null`，代码悄悄退回默认值 | 改 `@Value("${server.port:8183}")` | 10.7 |
+| 39 | 判断 Netty 服务就绪时"看起来启动成功、实际 TCP 没起" | HTTP 8085 先 LISTEN，9198/9199 要等 `ApplicationReadyEvent` 才绑端口 | 就绪判据探 **9199**，不要探 8183 | 10.3 |
+| 40 | pipeline 抛 `RedisPipelineException`，但数据已经写进去了 | pipeline 只是"打包发送"，服务端逐条执行，**不是原子操作** | 当成"可能部分成功"处理；要原子性用 Lua / MULTI-EXEC | 11.3 |
+| 41 | 不用 Lua 扣库存，100 件卖出了 103 件 | `GET` → 判断 → `DECRBY` 三次往返之间有窗口 | 判断+扣减放进 Lua（Redis 单线程，脚本内不插命令） | 11.2 |
+| 42 | Cluster 下同一用户的多个 key 报 `CROSSSLOT` | key 里没写 hash tag，CRC16 算出不同 slot | `business:entity:{1001}:field`——**只有花括号里的内容参与 CRC16** | 11.1 |
+| 43 | 服务被 `kill -9` 后约 60 秒内用户看到随机 502 | 没走优雅停机，`@PreDestroy` 与 Nacos 注销都没执行，注册中心留幽灵实例 | `kill -15` + 轮询等待，30 秒还不退才 `kill -9` | 16.6 |
+| 44 | 依赖挂了 K8s 不停重启容器，恢复了还在重启循环 | 只有一个健康端点，依赖失败时它返回失败，被当成"进程挂了" | **liveness 与 readiness 分开**：`live` 恒 200，`ready` 在依赖失败时 503 | 16.4 |
 
 ---
 
-## 第 13 章 怎么验证一套微服务真的通了
+## 第 19 章 怎么验证一套微服务真的通了
 
 "接口返回 200"是不够的。下面这套顺序是**从基础设施往业务递进**，任何一层不过，后面的都不用看。
 
-### 13.1 中间件（4 个）
+### 19.1 中间件（4 个）
 
 | 检查 | 命令 | 期望 |
 | --- | --- | --- |
@@ -2930,45 +3747,82 @@ curl "http://127.0.0.1:8848/nacos/v1/ns/service/list?pageNo=1&pageSize=20&namesp
 | Nacos | `curl http://127.0.0.1:8848/nacos/v1/console/health/readiness` | `200 OK` |
 | Ollama（可选） | `curl http://127.0.0.1:11434/api/tags` | 含 `qwen2.5:1.5b` |
 
-### 13.2 构建（一条命令）
+### 19.2 构建（一条命令）
 
 ```bash
 mvn -B -f D:\code\init-code\pom.xml clean package
 # 期望：7 个模块全 SUCCESS；Tests run: 38, Failures: 0, Errors: 0
 ```
 
-### 13.3 启动与注册
+### 19.3 启动与注册
+
+**13 个服务不能同时起**：本机 15.9 GB 内存，每个 Spring Boot 服务常驻 150–300 MB，全开必然换页。
+所以 `run.bat` 按组启动，网关永远第一个起：
 
 ```bash
-# 一键启动 6 个服务（首次会自动打包；netty 还会额外开 9098/9099 两条裸 TCP）
-run.bat
-# 单独停
-stop.bat
+run.bat app     :: gateway + app-yqt + app-masterdata        （3 个，日常开发用）
+run.bat auth    :: gateway + lab-auth
+run.bat netty   :: gateway + lab-netty
+run.bat ai      :: gateway + app-masterdata + lab-ai         （lab-ai 要调 masterdata 的工具）
+run.bat data    :: gateway + lab-redis + lab-mq + lab-distributed
+run.bat http    :: gateway + lab-web + lab-spring + lab-ops
+run.bat lab     :: gateway + 6 个学习台
+run.bat all     :: 全部 13 个（要 4 GB 以上空闲内存）
+stop.bat        :: 停掉 8081-8089 + 8181-8189 + 9198/9199 上所有监听进程
 ```
+
+`run.bat` 三个细节：
+
+| 细节 | 为什么 |
+| --- | --- |
+| 每个 JVM 带 `-Xmx256m -XX:+UseSerialGC` | 13 个服务用默认堆会把机器换页；学习台的负载完全不需要大堆 |
+| `:start_one` 先 `netstat` 判端口 | 已监听的直接 `[skip]`，重复执行 `run.bat` 不会起两套 JVM 抢端口 |
+| 首次判据看 `lab/lab-ops/target/lab-ops.jar` | lab-ops 在 reactor 最后，它存在 ≈ 13 个都打好了 |
 
 | 检查 | 期望 |
 | --- | --- |
-| 8081/8082/8083/8084/8085/8088 全部 LISTENING | ✅ |
-| 9098/9099 LISTENING（Netty 两条裸 TCP） | ✅ ← **要探这两个判断 Netty 是否就绪，探 8085 会假绿**（见 10.3） |
-| Nacos `service/list` | `count=6` |
-| **六个 out.log 里 `ERROR\|Exception` 计数** | **全部 0** ← 这条最重要 |
+| 8088 LISTENING（网关先起） | ✅ |
+| 按组起的那些端口全 LISTENING | ✅ |
+| 8183 起来了不代表 Netty 就绪 | **要探 9198/9199**——HTTP 先监听，TCP 要等 `ApplicationReadyEvent`（见 10.3） |
+| Nacos `service/list` | `count` 等于本组起的服务数（`run.bat all` 时是 13） |
+| **本组每个 out.log 里 `ERROR\|Exception` 计数** | **全部 0** ← 这条最重要 |
+| 带 Redis 的服务日志里有"缓存失效广播已订阅" | ✅ 有 = 订阅成功；没有这条说明 `start()` 抛过异常（见 4.8.2） |
 
-### 13.4 九个对外地址
+### 19.4 十个短路径与对外地址
+
+**短路径统一 302**（`HomeController` 白名单映射，只匹配单段小写路径，所以不会抢走 `/redis/state` 这类接口）：
+
+| 短路径 | → | 说明 |
+| --- | --- | --- |
+| `/` | `/home.html` | **统一导航首页**：13 张模块卡 + 端口 + 在线状态 + JD 映射 |
+| `/demo` | `/index.html` | 一轻通演示台（原单体的页面） |
+| `/rbac` | `/rbac.html` | 权限管理台 |
+| `/netty` | `/netty.html` | Netty 学习控制台 |
+| `/redis` | `/redis.html` | Redis 四实验 |
+| `/mq` | `/mq.html` | 消息队列六实验 |
+| `/dist` | `/dist.html` | 分布式六实验 |
+| `/web` | `/web.html` | HTTP/SSE 六实验 |
+| `/spring` | `/spring.html` | Spring 深水区六实验 |
+| `/ops` | `/ops.html` | 可观测六实验 |
+| 其它任意名（如 `/nope`） | **404** | 白名单之外一律 404，不做"任意名 + .html"拼接 |
+
+**接口类地址**（经网关，`/redis/state` 这类不会被短路径抢走）：
 
 | 地址 | 期望 |
 | --- | --- |
-| `GET /demo` | **302** → `/index.html`（用 `AllowAutoRedirect=false` 看，`Invoke-WebRequest` 会报"重定向过多"） |
+| `GET /home.html` | 200，约 30 KB |
 | `GET /index.html` | 200，10999 字节，`<title>一轻通集成演示台</title>` |
 | `GET /rest/services/masterdata` | `{"code":200,"msg":"masterdata servlet ready"}` |
 | `GET /api/masterdata/orgs` | JSON 数组 |
 | `GET /demo/api/cache` | `stats.enabled=true, redisEnabled=true` |
 | `GET /ai/state` | `provider=mock`（或 local/cloud） |
-| `GET /rbac` | **302** → `/rbac.html`（权限管理台） |
 | `GET /auth/state` | `userCount=6, orgCount=6, roleCount=4, permCount=21`（免登录） |
-| `GET /netty` | **302** → `/netty.html`（Netty 学习控制台） |
-| `GET /netty/state` | 两条 TCP 服务的 `running=true`、`connections`、`bytesIn/bytesOut`（免登录） |
+| `GET /netty/state` | 两条 TCP 的 `running=true`、`connections`、`bytesIn/bytesOut` |
+| `GET /redis/state` | `service=lab-redis`、Redis 版本/mode/clusterEnabled、`labKeyCount` |
+| `GET /mq/state` | Redis 挂了也返回 200，错误放 `data.redisError` |
+| `GET /dist/state` / `/web/state` / `/spring/state` / `/ops/state` | 各自 `service` 字段正确 |
 
-### 13.5 一轻通全链路（10 步）
+### 19.5 一轻通全链路（10 步）
 
 ```bash
 curl -X POST "http://localhost:8088/demo/api/scenario/full"
@@ -2989,7 +3843,7 @@ curl -X POST "http://localhost:8088/demo/api/scenario/full"
 > `/portal/todo` 返回 404 是**正常的**：原单体也没有这个控制器，网关保留了 `/portal/**` 路由但下游无实现。
 > 这条留着是为了演示"跳转链接长什么样"，不是缺陷。
 
-### 13.6 主数据落库（要查库验证，不能只看接口返回）
+### 19.6 主数据落库（要查库验证，不能只看接口返回）
 
 ```bash
 # 1) 推两个机构（父 + 子）
@@ -3015,11 +3869,11 @@ mysql -uintegrated -pIntegrated@2026 --protocol=tcp -h 127.0.0.1 -P 3306 -D inte
 | 6 | `ORG_EMPORG` | 有 `ISMAIN='y'` 的一行 |
 | 7 | `INTEGRATED_SEQ` | `ORG/EMP/RZ` 的 `SEQ_VAL` 随推送增长 |
 
-### 13.7 缓存三层证据（见 4.7）
+### 19.7 缓存三层证据（见 4.7）
 
 L1 看 `loads` 不增；L2 看重启后 `l2Hits` 增而 `loads=0`；失败不缓存看 `EXISTS` 为 0；广播看 `PUBSUB NUMSUB` 为 2。
 
-### 13.8 AI 服务
+### 19.8 AI 服务
 
 ```bash
 # 不经模型，先证明链路通
@@ -3043,15 +3897,15 @@ curl "http://localhost:8088/ai/session?sessionId=s1"
 [AI-NUDGE] 模型两次都未调工具，改用确定性兜底回答。…
 ```
 
-### 13.9 Netty 服务（这个服务的"通了"要看三样）
+### 19.9 Netty 服务（这个服务的"通了"要看三样）
 
 HTTP 接口 200 只能算"控制面活了"，TCP 那两条要单独验：
 
 | # | 检查 | 命令 / 做法 | 期望 |
 | --- | --- | --- | --- |
-| 1 | 两条 TCP 都绑上端口 | `Get-NetTCPConnection -LocalPort 9098,9099 -State Listen` | 各一条 |
-| 2 | 裸协议往返 | `telnet 127.0.0.1 9099` 后依次敲 `PING` / `TIME` / `ECHO 中文` / `SLOW 250` / `WHO` / `BYE` | `WELCOME blocking` → `PONG` → `TIME:…` → `ECHO:中文` → `SLOW:DONE:250` → `WHO:1` → `BYE:closing` |
-| 3 | **广播真的发出去**（这是缺陷 1 的回归点） | 终端保持连着 9099，另开一个 `POST /netty/broadcast {"server":"blocking","message":"hi"}` | 返回 `sent=1`，**终端里冒出 `[广播] hi` 这一行**。`sent=0` 就是 ChannelGroup 没 add（见 10.7） |
+| 1 | 两条 TCP 都绑上端口 | `Get-NetTCPConnection -LocalPort 9198,9199 -State Listen` | 各一条 |
+| 2 | 裸协议往返 | `telnet 127.0.0.1 9199` 后依次敲 `PING` / `TIME` / `ECHO 中文` / `SLOW 250` / `WHO` / `BYE` | `WELCOME blocking` → `PONG` → `TIME:…` → `ECHO:中文` → `SLOW:DONE:250` → `WHO:1` → `BYE:closing` |
+| 3 | **广播真的发出去**（这是缺陷 1 的回归点） | 终端保持连着 9199，另开一个 `POST /netty/broadcast {"server":"blocking","message":"hi"}` | 返回 `sent=1`，**终端里冒出 `[广播] hi` 这一行**。`sent=0` 就是 ChannelGroup 没 add（见 10.7） |
 | 4 | 延迟实验能测出差距 | `POST /netty/lab/latency {"server":"blocking","command":"SLOW 300","concurrency":8}` 与 `server=offloaded` 各一次 | blocking ≈ `min×4`、offloaded ≈ `min×2`，比值 **≈2×**（`businessThreads/workerThreads = 4/2`） |
 | 5 | ByteBuf 7 步数字自洽 | `POST /netty/lab/bytebuf` | `readableBytes` 5 → 4；`retain` 后 `refCnt=2`；最后一次 `release` 后 `refCnt=0` |
 | 6 | 管线顺序 | `GET /netty/lab/pipeline` | 每条 5 个 handler，顺序 idle → frame → decoder → encoder → handler |
@@ -3059,7 +3913,7 @@ HTTP 接口 200 只能算"控制面活了"，TCP 那两条要单独验：
 > **第 3 项是唯一必须"两个终端同时动"的检查**，也最容易被漏掉：
 > 只看 `broadcast` 返回 200 是不够的——缺陷 1 时代它一直返回 200，只是 `sent=0`。
 
-### 13.10 环境坑（Windows 专项）
+### 19.10 环境坑（Windows 专项）
 
 | 坑 | 现象 | 解决 |
 | --- | --- | --- |
@@ -3076,48 +3930,71 @@ HTTP 接口 200 只能算"控制面活了"，TCP 那两条要单独验：
 
 ---
 
-## 第 14 章 代码地图：按学习优先级排序
+## 第 20 章 代码地图：按学习优先级排序
 
-### 14.1 第一优先级（必读，读完能维护 80% 的需求）
+### 20.1 第一优先级（必读）
+
+**平台 + 业务**（读完能维护 80% 的需求）：
 
 | 文件 | 行数 | 为什么排第一 |
 | --- | --- | --- |
-| `integrated-common/…/cache/TwoLevelCacheManager.java` | 229 | 全项目唯一共享技术资产；三条铁律都在这里 |
-| `integrated-yqt-service/…/service/YqtTodoSyncService.java` | 524 | 幂等键 + businessKey，错一个字就静默失败 |
-| `integrated-yqt-service/…/client/YqtApiClient.java` | 745 | 账号映射三级降级 + 失败不缓存 + ThreadLocal 抑制 |
-| `integrated-masterdata-service/…/store/MasterDataStore.java` | 400 | `LAST_INSERT_ID` 号段方案 + 全部 SQL |
-| `integrated-masterdata-service/…/MasterDataReceiver.java` | 171 | 两段式回填 + 逐条隔离 + 统一失效 |
-| `integrated-ai-service/…/config/AiConfig.java` | 159 | 四层装饰链的装配，一句话看懂整个 AI 模块 |
-| `integrated-auth-service/…/support/AuthInterceptor.java` | 207 | 认证 + 功能权限 + 每请求刷新权限包（9.5 的修法现场） |
-| `integrated-netty-service/…/core/NettyServer.java` | 220 | 一个类看完 Netty 服务端五步：boss/worker、管线 5 个 handler、bind().sync()、优雅关闭、ChannelGroup 广播 |
+| `platform/platform-common/…/cache/TwoLevelCacheManager.java` | 229 | 全项目唯一共享技术资产；三条铁律都在这里 |
+| `app/app-yqt/…/service/YqtTodoSyncService.java` | 524 | 幂等键 + businessKey，错一个字就静默失败 |
+| `app/app-yqt/…/client/YqtApiClient.java` | 745 | 账号映射三级降级 + 失败不缓存 + ThreadLocal 抑制 |
+| `app/app-masterdata/…/store/MasterDataStore.java` | 400 | `LAST_INSERT_ID` 号段方案 + 全部 SQL |
+| `app/app-masterdata/…/MasterDataReceiver.java` | 171 | 两段式回填 + 逐条隔离 + 统一失效 |
+| `lab/lab-ai/…/config/AiConfig.java` | 159 | 四层装饰链的装配，一句话看懂整个 AI 模块 |
+| `lab/lab-auth/…/support/AuthInterceptor.java` | 207 | 认证 + 功能权限 + 每请求刷新权限包（9.5 的修法现场） |
+| `lab/lab-netty/…/core/NettyServer.java` | 220 | 一个类看完 Netty 服务端五步：boss/worker、管线 5 个 handler、bind().sync()、优雅关闭、ChannelGroup 广播 |
 
-### 14.2 第二优先级（改需求必然要看）
+**每个 lab 模块的"唯一入口"**（想理解某一章，从这一个文件读起）：
+
+| 文件 | 行数 | 一句话 |
+| --- | --- | --- |
+| `lab/lab-redis/…/service/LuaLab.java` | — | 超卖对照的完整实现（11.2），两个版本并排跑 |
+| `lab/lab-mq/…/service/ConsumerGroupLab.java` | 332 | `>` 与 `0` 的区别、`XACK` 不删消息（12.2 / 12.3） |
+| `lab/lab-distributed/…/service/LeaseLab.java` | 432 | 租约 + fencing token 拒绝旧持有者写入（13.2） |
+| `lab/lab-web/…/web/*Controller.java` | — | `SseEmitter` 的三个必配项与背压兜底（14.2 / 14.3） |
+| `lab/lab-spring/…/config/TimingBeanPostProcessor.java` | 86 | 把 `@PostConstruct → afterPropertiesSet → initMethod` 夹在中间的探针（15.1） |
+| `lab/lab-ops/…/metrics/MetricsRegistry.java` | 515 | 手写四种指标类型 + Prometheus 文本输出（16.1） |
+
+### 20.2 第二优先级（改需求必然要看）
 
 | 文件 | 行数 | 关注点 |
 | --- | --- | --- |
-| `integrated-masterdata-service/…/MasterDataEmpService.java` | 256 | 任职全量覆盖 + 校验全有或全无 |
-| `integrated-masterdata-service/…/MasterDataOrgService.java` | 220 | refillParent 防自环 + refillOrgSeq |
-| `integrated-masterdata-service/…/MasterDataUtil.java` | 174 | 全部字段映射规则 |
-| `integrated-yqt-service/…/client/YqtTokenService.java` | 384 | Redis 共享 + SET NX |
-| `integrated-yqt-service/…/web/YqtCallbackController.java` | 290 | 回调鉴权 + 防回环 |
-| `integrated-yqt-service/…/bps/DemoBpsGateway.java` | 184 | GeneratedKeyHolder + upsert |
-| `integrated-ai-service/…/model/ToolCallNudgeModel.java` | 239 | 兜底层的完整推理过程（注释写得最细） |
-| `integrated-ai-service/…/memory/RedisChatMemoryStore.java` | 232 | 坑 A / 坑 B 的现场 |
-| `integrated-auth-service/…/service/PermissionService.java` | 187 | 数据权限四档摊平 + "范围配不全就退化成仅本人" |
-| `integrated-auth-service/…/service/SessionService.java` | 240 | Redis 会话 + 反向索引 + 降级本地 |
-| `integrated-auth-service/…/service/OrgService.java` | 383 | ORG_PATH 前缀匹配 + 环检测 + 子树重算 + **树形接口必须在副本上组装**（9.7） |
-| `integrated-auth-service/…/store/AuthStore.java` | 578 | RBAC 全部 SQL，含 `AND 1 = 0` 这条越权防御 |
-| `integrated-netty-service/…/core/CommandHandler.java` | 240 | `Sharable` handler + "业务在 EventLoop 还是独立线程池"的那一行分支（10.5） |
-| `integrated-netty-service/…/service/LatencyLabService.java` | 230 | 并发压测的正确做法：固定线程池 + `CountDownLatch` 同时放行（顺序发测不出差别） |
-| `integrated-netty-service/…/service/ByteBufLabService.java` | 160 | 双指针 + 引用计数的 7 步实拍，比任何文档都直观 |
+| `app/app-masterdata/…/MasterDataEmpService.java` | 256 | 任职全量覆盖 + 校验全有或全无 |
+| `app/app-masterdata/…/MasterDataOrgService.java` | 220 | refillParent 防自环 + refillOrgSeq |
+| `app/app-masterdata/…/MasterDataUtil.java` | 174 | 全部字段映射规则 |
+| `app/app-yqt/…/client/YqtTokenService.java` | 384 | Redis 共享 + SET NX |
+| `app/app-yqt/…/web/YqtCallbackController.java` | 290 | 回调鉴权 + 防回环 |
+| `app/app-yqt/…/bps/DemoBpsGateway.java` | 184 | GeneratedKeyHolder + upsert |
+| `lab/lab-ai/…/model/ToolCallNudgeModel.java` | 239 | 兜底层的完整推理过程（注释写得最细） |
+| `lab/lab-ai/…/memory/RedisChatMemoryStore.java` | 232 | 坑 A / 坑 B 的现场 |
+| `lab/lab-auth/…/service/PermissionService.java` | 187 | 数据权限四档摊平 + "范围配不全就退化成仅本人" |
+| `lab/lab-auth/…/service/SessionService.java` | 240 | Redis 会话 + 反向索引 + 降级本地 |
+| `lab/lab-auth/…/service/OrgService.java` | 383 | ORG_PATH 前缀匹配 + 环检测 + 子树重算 + **树形接口必须在副本上组装**（9.7） |
+| `lab/lab-auth/…/store/AuthStore.java` | 578 | RBAC 全部 SQL，含 `AND 1 = 0` 这条越权防御 |
+| `lab/lab-netty/…/core/CommandHandler.java` | 240 | `Sharable` handler + "业务在 EventLoop 还是独立线程池"的那一行分支（10.5） |
+| `lab/lab-netty/…/service/LatencyLabService.java` | 230 | 并发压测的正确做法：固定线程池 + `CountDownLatch` 同时放行（顺序发测不出差别） |
+| `lab/lab-netty/…/service/ByteBufLabService.java` | 160 | 双指针 + 引用计数的 7 步实拍，比任何文档都直观 |
 
-### 14.3 第三优先级（了解即可）
+### 20.3 第三优先级（了解即可）
 
-`integrated-gateway/**`（220 行，配置为主）、`MockYqtGatewayController`（模拟外部系统）、
-`integrated-netty-service/**` 余下的 `NettyProbeClient`（每次新建连接的探针客户端）、`NettyServerRegistry`、`ServerStats`、
+`platform/platform-gateway/**`（220 行，配置为主）、`MockYqtGatewayController`（模拟外部系统）、
+`lab/lab-netty/**` 余下的 `NettyProbeClient`（每次新建连接的探针客户端）、`NettyServerRegistry`、`ServerStats`、
 `HttpsTrust`、`YqtTrace`、`MockCallLog`、`PageController`（已废弃）、`model/*`（纯数据类）。
 
-### 14.4 按问题找文件
+lab 层余下的类（每个模块除入口外通常还有 5–25 个配套类，按需查）：
+`lab-redis` 的 `KeyDesignLab` / `PipelineLab` / `DelayQueueLab`；
+`lab-mq` 的 `StreamBasicsLab` / `BacklogLab` / `RetryDeadLetterLab` / `IdempotentLab` / `DelayQueueLab`；
+`lab-distributed` 的 `IdempotencyLab` / `EventualConsistencyLab` / `RetryLab` / `DiscoveryLab` / `DistributedIdLab`；
+`lab-spring` 的 `LifecycleLab` / `DiLab` / `AutoConfigLab` / `PatternLab` / `AopLab` / `TxLab`（+ `tx/TxDemoService` 714 行）；
+`lab-ops` 的 `Timer` / `Histogram` / `MetricsFilter` / `Tracer` / `TraceFilter` / `SpanCollector` / `StructuredLogger` / `HealthAggregator` / `NacosHealthIndicator` / `DiskHealthIndicator` / `RuntimeLab` / `DeployDocService`。
+
+> 读 lab 层的顺序建议：**先看 Controller 的接口清单 → 再看入口 Service 的一个方法 → 最后才看配置类**。
+> 反过来（先读 500 行的 `MetricsRegistry`）会被淹没在细节里。
+
+### 20.4 按问题找文件
 
 | 我想改… | 去看 |
 | --- | --- |
@@ -3127,11 +4004,11 @@ HTTP 接口 200 只能算"控制面活了"，TCP 那两条要单独验：
 | 主数据字段映射 | `MasterDataUtil` |
 | 表结构 | 各模块 `resources/db/schema-mysql.sql` |
 | 缓存 TTL / 开关 | `application.yml` 的 `integrated.cache` |
-| 网关路由 / 超时 | `integrated-gateway/application.yml` |
-| 换大模型 | `integrated-ai-service/application.yml` 的 `integrated.ai.provider` + `local/cloud` 段 |
+| 网关路由 / 超时 | `platform/platform-gateway/application.yml` |
+| 换大模型 | `lab/lab-ai/application.yml` 的 `integrated.ai.provider` + `local/cloud` 段 |
 | AI 的行为约束 | `system-prompt`（提示词）+ `ToolCallNudgeModel`（代码兜底） |
 | 登录 / 权限判定 | `AuthInterceptor`（认证 + 功能权限）+ `PermissionService`（数据权限） |
-| 权限点清单 | `integrated-auth-service/src/main/resources/db/schema-mysql.sql`（种子即配置） |
+| 权限点清单 | `lab/lab-auth/src/main/resources/db/schema-mysql.sql`（种子即配置） |
 | 单位接口返回结构（扁平 vs 嵌套） | `OrgService.nestedTree()` —— 树形结果必须在副本上组装，不能改缓存对象 |
 | Netty 的管线 / 命令 | `NettyServer.initChannel`（管线顺序）+ `CommandHandler`（命令分支） |
 | Netty 的线程模型对比实验 | `NettyServer` 的 `offloaded` 布尔 + `LatencyLabService.explain`（结论文案怎么算出来的） |
@@ -3139,14 +4016,14 @@ HTTP 接口 200 只能算"控制面活了"，TCP 那两条要单独验：
 
 ---
 
-## 第 15 章 练习题与自测题
+## 第 21 章 练习题与自测题
 
-### 15.1 动手练习（从易到难）
+### 21.1 动手练习（从易到难）
 
 | # | 难度 | 题目 | 提示 |
 | --- | --- | --- | --- |
 | 1 | ⭐ | 给 `DemoBpsGateway.reset()` 增加"重置序列到 1025"的验证：写个 curl 序列证明它真的生效 | 调 `reset` 后 `POST /demo/api/notify/push`，看新通知 ID 是否 1025 |
-| 2 | ⭐ | 把 `integrated-yqt-service` 的 `/demo/api/cache` 响应加一个 `hitRate` 字段 | `stats()` 里已有 l1Hits/l2Hits/misses/loads |
+| 2 | ⭐ | 把 `app-yqt` 的 `/demo/api/cache` 响应加一个 `hitRate` 字段 | `stats()` 里已有 l1Hits/l2Hits/misses/loads |
 | 3 | ⭐⭐ | 新增一个"离职员工查询"工具 `findResignedEmployee` 给 AI 服务 | 仿 `MasterDataTools.findEmployee`；`@Tool` 注解；记得写测试 |
 | 4 | ⭐⭐ | 把 `TwoLevelCacheManager.evictAll` 里的 `redis.keys()` 换成 `SCAN` | 用 `RedisTemplate.execute(RedisCallback)` + `ScanOptions`；注意 `cursor` 迭代 |
 | 5 | ⭐⭐ | 删掉已废弃的 `PageController`，并证明删了没影响 | 删前：网关 `/demo` 已拦截；删后跑 `scenario/full` |
@@ -3163,15 +4040,27 @@ HTTP 接口 200 只能算"控制面活了"，TCP 那两条要单独验：
 | 16 | ⭐⭐ | 给协议加一条新命令 `COUNT`，返回该服务的累计命令数 | 改 `CommandHandler` 的命令分支 + `ServerStats.commands`；顺便想想为什么不用加锁（`AtomicLong`） |
 | 17 | ⭐⭐⭐ | 把 `LineBasedFrameDecoder` 换成 `LengthFieldBasedFrameDecoder`（长度字段协议），客户端也要改 | 注意 `maxFrameLength`、长度字段偏移/长度；这是从"文本行协议"走到"二进制协议"的第一步 |
 | 18 | ⭐⭐⭐⭐ | 给 Netty 服务加一个 UDP 端口，做同一套命令 | `Bootstrap.channel(NioDatagramChannel.class)` + `DatagramPacket`；对比 UDP 与 TCP 的"没有连接"意味着什么 |
+| 19 | ⭐⭐ | 把 `lab-redis` 的库存实验并发从 8 拉到 32，**先预测超卖数量再实测** | 预测超卖 ≥ 并发数 - 1（窗口足够大）。这条练"用模型推数字" |
+| 20 | ⭐⭐⭐ | 把 `lab-redis` 的 Lua 版本改成"允许超卖到 -5 才报警" | Lua 里加 `if stock < -5 then return -2 end`；想想为什么某些业务里"允许少量超卖"是对的（预占库存） |
+| 21 | ⭐⭐ | 不用消费组，自己用 `XRANGE` + 游标实现一个"消费组" | 做完就明白消费组帮你维护了"谁读到哪"——以及为什么 12.2 里 `>` / `0` 的区别是必要的 |
+| 22 | ⭐⭐⭐ | 给 `lab-mq` 的死信 stream 加一个"人工重放"接口 | 从死信 `XRANGE` → `XADD` 回原 stream → `XDEL` 死信；重放也必须幂等（用 12.6 的 SETNX） |
+| 23 | ⭐⭐⭐ | 把 `lab-distributed` 的固定间隔重试换成"令牌桶限流 + 重试" | 先限流再重试才能避免重试风暴（见 13.4）；对比成功率与总尝试次数 |
+| 24 | ⭐⭐⭐ | 给 `lab-distributed` 的雪花 ID 加"多机器号"支持（现在只有一台） | 用 Redis `INCR` 分配 `workerId`（0–1023），或从环境变量读；注意 `datacenterId` 也占 5 位 |
+| 25 | ⭐⭐⭐ | 给 `lab-web` 的 SSE 加"断线自动重连且不丢消息" | SSE 有 `Last-Event-ID` 请求头，服务端据此决定从哪条开始推——这正是 SSE 比 WebSocket 省事的地方之一 |
+| 26 | ⭐⭐ | 把 `lab-web` 的线程池从"有界队列 + CallerRunsPolicy"改成"无界队列"，制造一次 OOM | 用足够大的并发灌进去；**这条练习的目的是亲手见一次 OOM**，比背结论有用 |
+| 27 | ⭐⭐⭐ | 给 `lab-spring` 加自定义 `@LogExecution` 注解 + 切面，要求能记录**嵌套调用** | 嵌套调用就是自调用绕过代理（15.5）；要么注入自己，要么拆成两个 Bean |
+| 28 | ⭐⭐⭐ | 让 `lab-spring` 的事务实验真的连上 MySQL | 加 datasource + 一张 `account` 表，六种失效场景就能用真实事务验证（现在 `TxDemoService` 是内存模拟） |
+| 29 | ⭐⭐⭐ | 给 `lab-ops` 的 `/ops/metrics/prometheus` 加 `# TYPE … histogram` 的桶输出 | 参考 exposition 格式的 `_bucket{le="…"}`；这是直方图唯一正确的表达方式 |
+| 30 | ⭐⭐⭐⭐ | 把 `lab-ops` 的链路追踪改成"上下文透传 + 异步 Span 队列" | 生产级 tracing（SkyWalking / Zipkin）都这么做：`ThreadLocal` 只负责"取"，上报走独立线程 + 有界队列 |
 
-### 15.2 自测题（能答出来说明真懂了）
+### 21.2 自测题（能答出来说明真懂了）
 
 **架构与决策**
 
 1. 为什么不按 `controller/service/dao` 分层拆微服务？说出一个具体的反例。
-2. 网关为什么不能依赖 `integrated-common`？如果一定要复用其中的代码，应该怎么改？
+2. 网关为什么不能依赖 `platform-common`？如果一定要复用其中的代码，应该怎么改？
 3. "对外路径不变"这条底线，具体保护了什么？（提示：对方系统里有什么东西是写死的）
-4. 如果 `integrated-yqt-service` 要部署 3 个实例，哪些代码必须改？（提示：数一下有几处内存状态 / 单机缓存）
+4. 如果 `app-yqt` 要部署 3 个实例，哪些代码必须改？（提示：数一下有几处内存状态 / 单机缓存）
 
 **缓存**
 
@@ -3180,6 +4069,7 @@ HTTP 接口 200 只能算"控制面活了"，TCP 那两条要单独验：
 7. 缓存失效广播里，收到广播的实例为什么"只清本地、不再广播"？
 8. 写路径（比如 `MasterDataEmpService.save`）为什么必须直读库而不是读缓存？举一个会出错的具体场景。
 9. 如果 Redis 整个挂掉，这套系统还能工作吗？逐个服务说会发生什么。
+
 
 **业务契约**
 
@@ -3216,20 +4106,76 @@ HTTP 接口 200 只能算"控制面活了"，TCP 那两条要单独验：
 31. ByteBuf 的 `readByte()` 之后为什么 `capacity` 不变、`readableBytes` 减 1？`slice()` 为什么不复制内存？
 32. 为什么 `System.getProperty("server.port")` 拿不到 yml 里的端口？这类"悄悄退回默认值"的写法还有什么别的例子？
 
-### 15.3 参考答案位置
+**Redis 深水区（第 11 章）**
+
+33. 同一用户的购物车有 5 个 key。在 Cluster 下怎么写 key 才能保证 `MGET` 不报 `CROSSSLOT`？
+34. 为什么 `GET` → 判断 → `DECRBY` 会超卖？把它改写成 Lua 之后，超卖消失的**根本原因**是什么（不是"用了 Lua"）？
+35. `executePipelined` 抛 `RedisPipelineException` 之后，能不能直接重试整批？为什么？
+36. 延迟队列为什么不用 `SET EX` + keyspace notification？说出两个独立的原因。
+37. 两个消费者同时 `rangeByScore` 拿到同一条延迟任务，怎么保证只执行一次？"先 ZREM 再执行"安全吗？执行失败了呢？
+
+**消息队列（第 12 章）**
+
+38. `XREADGROUP` 的 `>` 和 `0` 分别读什么？只用 `>` 会有什么问题？正确的顺序是什么？
+39. `XACK` 之后为什么 `XLEN` 不减少？要清理消息该用什么命令？
+40. 为什么 `XREAD ... BLOCK 3000` 不能放在 `@GetMapping` 里？这和 SSE 占用线程有什么共同点？
+41. Redis 没有内置死信队列，自己实现需要哪几步？重试次数记在哪里最合适？
+42. 用 `SETNX` 做消费幂等，两个坑分别是什么？各自的修法？
+
+**分布式（第 13 章）**
+
+43. 幂等只做"防重复执行"够吗？为什么还需要"重复请求返回一致结果"？
+44. 租约过期了但持有者还活着，不用 fencing token 会发生什么？用了之后，存储端要怎么配合？
+45. Saga 的补偿为什么可能失败？失败了之后靠什么兜底？
+46. 固定间隔重试在"下游刚恢复"时会引发什么？抖动（jitter）解决的是什么问题？
+47. 熔断三个状态各自的职责是什么？`HALF_OPEN` 为什么要"只放一个探针"？
+48. 服务被 `kill -9` 之后，为什么约 60 秒内网关还会把请求转给它？
+49. 雪花 ID 为什么必须做时钟回拨检测？宁可短暂不可用也不能发重复 ID 的理由是什么？
+
+**HTTP / SSE（第 14 章）**
+
+50. 不配 `X-Accel-Buffering: no` 会怎样？这条配置是给谁看的？
+51. SSE 为什么没有原生背压？服务端要怎么兜？（说出至少两种策略及其代价）
+52. 三层超时（connect / read / async）为什么必须"内层比外层短"？
+53. Keep-Alive 对"按连接数限流"有什么影响？
+54. `CompletableFuture` 不传 Executor 会用哪个池？为什么它会拖慢业务？
+
+**Spring 内部（第 15 章）**
+
+55. `@PostConstruct` 里能拿到被 AOP 增强过的 `this` 吗？为什么？
+56. `Map<String, T>` 注入是 Spring 的什么特性？为什么它天然适合实现策略模式？
+57. `@ConditionalOnMissingBean` 为什么被称为自动装配的灵魂？去掉它会发生什么？
+58. 本项目里"责任链"和"装饰器"分别落在哪个类上？两者的区别是什么？
+59. `@Transactional` 的六种失效，哪些是"根本不会生成代理"，哪些是"代理生成了但没生效"？
+
+**可观测（第 16 章）**
+
+60. Counter 和 Gauge 的区别？为什么 `queue_size` 绝不能用 Counter 表达？
+61. 为什么把 `userId` 放进 Prometheus 标签是灾难？标签应该满足什么条件？
+62. `ThreadLocal` 存 traceId 的两个坑分别是什么？`Tracer.wrap()` 解决哪一个？
+63. 只有一个健康端点时，依赖挂了 K8s 会怎么做？为什么 liveness 必须恒 200？
+64. `kill -9` 之后注册中心里的幽灵实例会带来什么用户可见问题？
+
+### 21.3 参考答案位置
 
 | 题号 | 看哪一节 |
 | --- | --- |
 | 1–4 | 第 2 章 |
-| 5–9 | 4.2 / 4.3 / 4.6 / 11.1 |
-| 10–14 | 6.3 / 6.4 / 7.2 / 7.5 |
-| 15–20 | 8.5 / 8.6 / 8.5D |
-| 21–26 | 9.2 / 9.4 / 9.5 / 9.6 / 9.7 |
+| 5–9 | 4.2 / 4.3 / 4.6 / 17.1 |
+| 10–14 | 1.2 契约表 / 6.4 / 7.2 / 7.5 / 7.5 |
+| 15–20 | 8.5A / 8.5B / 8.2 / 8.5D / 8.5 / 8.7 |
+| 21–26 | 9.2 / 9.2 / 9.5 / 9.4 / 9.6 / 9.7 |
 | 27–32 | 10.5 / 10.7 / 10.4 / 10.4 / 10.6 / 10.7 |
+| 33–37 | 11.1 / 11.2 / 11.3 / 11.4 / 11.4 |
+| 38–42 | 12.2 / 12.3 / 12.4 / 12.5、12.6 / 12.6 |
+| 43–49 | 13.1 / 13.2 / 13.3 / 13.4 / 13.4 / 13.5 / 13.6 |
+| 50–54 | 14.2 / 14.3 / 14.4 / 14.5 / 14.6 |
+| 55–59 | 15.1 / 15.2 / 15.3 / 15.4 / 15.6 |
+| 60–64 | 16.1 / 16.1 / 16.2 / 16.4 / 16.6 |
 
 ---
 
-## 第 16 章 术语表
+## 第 22 章 术语表
 
 | 术语 | 在本项目里的含义 |
 | --- | --- |
@@ -3276,6 +4222,33 @@ HTTP 接口 200 只能算"控制面活了"，TCP 那两条要单独验：
 | **粘包 / 半包** | TCP 是字节流，没有消息边界。粘包=两条消息一次读到，半包=一条消息分两次读到；靠**帧解码器**（这里是 `LineBasedFrameDecoder`）解决 |
 | **`bind().sync()`** | `bind()` 是异步的，不 `sync()` 就会出现"日志说启动成功、其实还没 listen" |
 | **`ApplicationReadyEvent`** | Spring 容器完全就绪（含 Nacos 注册）之后的事件；本项目用它来起两条 TCP 服务（见 10.3） |
+| **hash tag** | Redis Cluster 只按 key 里 `{...}` 的内容算 CRC16 分槽。`cart:{1001}:items` 与 `cart:{1001}:total` 必在同一 slot，`MGET` 才不会 `CROSSSLOT`（见 11.1） |
+| **SCAN / KEYS** | `SCAN` 是增量游标、每批 `COUNT` 条、不阻塞；`KEYS` 是 O(N) 全量扫描，会卡死 Redis 单线程。**线上只用 SCAN** |
+| **EVALSHA / NOSCRIPT** | `DefaultRedisScript` 先按脚本 SHA 发 `EVALSHA`，服务端没缓存过才回退 `EVAL` 走全量脚本 |
+| **pipeline（伪批量）** | 把多条命令一次发出、一次收齐，省 RTT；**不是事务**——中途失败前面的已生效且不回滚（见 11.3） |
+| **Stream / XADD / XLEN** | Redis 5.0 的消息队列结构；`XADD` 生产（ID 形如 `时间戳-序号`），`XLEN` 是总长度 |
+| **消费组 / XGROUP / XREADGROUP** | 一组消费者共同消费一个 Stream，服务端维护"谁读到哪"；`>` 读新消息、`0` 重读自己的 PENDING（见 12.2） |
+| **XPENDING / XCLAIM / XACK** | `XPENDING` 查未确认消息（含 idle 时长与投递次数）；`XCLAIM` 把超时未确认的消息转移给别的消费者；`XACK` 只是"划账"，**不删消息** |
+| **死信队列（DLQ）** | 重试超过上限后把消息搬到另一个队列人工处理。**Redis 没有内置 DLQ，要自己实现**（见 12.5） |
+| **幂等** | 同一请求重复执行多次，结果与执行一次相同。三档做法：不做 / `SETNX` 去重 / 状态机 + 结果缓存（见 13.1） |
+| **租约 / lease** | 带 TTL 的归属声明（`SET lease:{res} {owner}:{fencing} NX PX ttl`）。TTL 到期即可被别人接管，所以要配合续租 |
+| **fencing token** | 单调递增的租约版本号。存储端拒绝"版本号比已见过的小"的写入，用来挡住"租约过期但旧持有者还活着"（见 13.2） |
+| **Saga / 补偿事务** | 长事务拆成一串本地事务，失败时反向执行补偿动作。补偿本身也可能失败，所以还要"重放"兜底（见 13.3） |
+| **指数退避 + 抖动** | 重试间隔按 `base * 2^n` 增长并叠加随机抖动，避免大量客户端在同一时刻同时重试（见 13.4） |
+| **熔断三态** | `CLOSED`（正常）/ `OPEN`（快速失败）/ `HALF_OPEN`（放一个探针试水）。`HALF_OPEN` 只放一个探针是为了不把刚恢复的下游再打垮 |
+| **SSE（Server-Sent Events）** | 服务端单向推送，`Content-Type: text/event-stream`，浏览器端 `new EventSource(url)`。比 WebSocket 简单、自带重连与 `Last-Event-ID`（见 14.1） |
+| **背压 / backpressure** | 消费端处理不过来时反向给生产端施加压力。**SSE 没有原生背压**，只能服务端自己用有界队列 + 丢弃策略兜（见 14.3） |
+| **`X-Accel-Buffering: no`** | 告诉 nginx 不要缓冲这个响应。不配的话 SSE 的增量推送会被 nginx 攒成一整块，页面看着像"卡住不动" |
+| **BeanPostProcessor** | 初始化回调前后的拦截点（`postProcessBeforeInitialization` / `postProcessAfterInitialization`）；AOP 代理就在 `After` 里生成（见 15.1） |
+| **`Map<String, T>` 注入** | Spring 会把所有 `T` 类型的 Bean 按"bean 名 → 实例"装成 Map，是策略模式的标准落地方式（见 15.2） |
+| **`@ConditionalOnMissingBean`** | "容器里没有这个 Bean 我才注册"。所有 starter 能被人覆盖的根基，去掉它就没法做二次定制（见 15.3） |
+| **自调用绕过代理** | 同类内部 `this.method()` 不经过代理对象，所以 `@Transactional` / AOP 全部失效（见 15.5、9.5） |
+| **Counter / Gauge** | Counter 只增不减（累计计数）；Gauge 可增可减（当前值）。`queue_size` 只能用 Gauge 表达 |
+| **Timer / Histogram** | Timer 记"次数 + 耗时分布"；Histogram 记"值的分布"。分位数不能靠平均算，所以必须保留桶（见 16.1） |
+| **高基数标签** | 标签取值太多（如 `userId`、`traceId`）会让 Prometheus 的序列数爆炸，是监控系统头号杀手。标签只放有限枚举 |
+| **MDC** | SLF4J 的 Mapped Diagnostic Context，底层也是 `ThreadLocal`，所以和 traceId 一样**不跨线程**（见 16.2、16.3） |
+| **liveness / readiness** | 前者回答"要不要重启我"（**必须恒 200**，否则依赖抖动会引发重启循环），后者回答"能不能接流量"（依赖挂了就 DOWN）（见 16.4） |
+| **fencing 与 kill -15** | 部署脚本必须 `kill -15`（SIGTERM）让服务注销注册中心；`kill -9` 会留下幽灵实例，约 60 秒内随机 502（见 16.6） |
 
 ---
 
@@ -3284,27 +4257,28 @@ HTTP 接口 200 只能算"控制面活了"，TCP 那两条要单独验：
 给第一次接手的人。
 
 ```text
-1. 起中间件
-   net start MySQL8
-   D:\env\redis\redis-server.exe
-   set JAVA_HOME=D:\Jdk\jdk1.8 && D:\env\nacos\bin\startup.cmd -m standalone
-   （可选）D:\env\ollama\ollama.exe serve
+1. 起中间件（一条命令搞定）
+   start-middleware.bat            # MySQL + Redis + Nacos
+   start-middleware.bat with-ollama   # 再带上 Ollama（只有 lab-ai 的 provider=local 才需要）
 
 2. 等中间件就绪（约 30 秒）
    curl http://127.0.0.1:8848/nacos/v1/console/health/readiness   # 200 OK
    redis-cli ping                                                 # PONG
 
-3. 构建（首次约 2–5 分钟，要拉依赖）
-   mvn -B -f D:\code\init-code\pom.xml clean package
+3. 构建（首次约 3–6 分钟，要拉依赖）
+   mvn -B -f D:\code\init-code\pom.xml -o clean package
 
-4. 启动 6 个服务（run.bat 内部已含等待 45 秒）
-   run.bat
-   → 自动打开 http://localhost:8088/rbac
+4. 启动（13 个模块不能一次全起，按组来；run.bat 内部已含等待 45 秒）
+   run.bat app     # gateway + app-yqt + app-masterdata      ← 日常开发
+   run.bat lab     # gateway + 6 个学习台                    ← 学 lab
+   run.bat all     # 13 个全起（需要 ≥8GB 空闲内存）
+   → 自动打开 http://localhost:8088/  （统一导航首页）
 
-5. 验收（按第 13 章顺序）
-   日志 ERROR=0 → Nacos count=6 → 9 个地址 200 → 9098/9099 两条 TCP 通 → scenario/full 10 步 → 查库 7 项 → 缓存三层证据
+5. 验收（按第 19 章顺序）
+   本组日志 ERROR=0 → Nacos count=本组服务数 → 短路径 302 / 页面 200
+   → 9198/9199 两条 TCP 通 → scenario/full 10 步 → 查库 7 项 → 缓存三层证据
 
-6. 停服务
+6. 停服务（14 个端口一次停干净）
    stop.bat
 ```
 
@@ -3316,7 +4290,8 @@ HTTP 接口 200 只能算"控制面活了"，TCP 那两条要单独验：
 | [`README.md`](../README.md) | **怎么做**：装什么、怎么起、怎么调、表结构、接口清单 | 每天都要看 |
 | `docs/legacy-monolith/` | **原来是什么样** | 想知道"改之前"长什么样时 |
 | `docs/legacy-eos/masterdata/` | **更早是什么样**（EOS 平台） | 想追字段名的历史来源时 |
-| `pom.xml` 注释 | **模块清单与端口** | 加模块时 |
+| `pom.xml` 注释 | **三层模块清单、端口分段、分组启动** | 加模块时 |
+| `run.bat` / `stop.bat` / `start-middleware.bat` | **怎么起、怎么停**（按组启动 + `-Xmx256m`） | 每次开始干活时 |
 
 ---
 

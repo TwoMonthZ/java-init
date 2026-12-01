@@ -1,0 +1,1146 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Spring 深水区实验台</title>
+<style>
+/* 1. 主题变量：与同目录 netty.html / rbac.html 共用同一套视觉语言，避免每个学习页各长一张脸 */
+:root { --bg:#f4f6f8; --fg:#1f2328; --muted:#6e7781; --line:#d8dee4; --line-soft:#eaeef2;
+  --head:#24292f; --head-sub:#c9d1d9; --primary:#1f6feb; --primary-dark:#1a5fd0;
+  --ok:#1a7f37; --ok-soft:#dafbe1; --danger:#cf222e; --danger-soft:#ffebe9;
+  --warn:#9a6700; --warn-soft:#fff8c5; --violet:#8250df; --radius:6px; --shadow:0 1px 2px rgba(27,31,36,.08); }
+/* 2. 重置与通用原子类 */
+* { box-sizing:border-box; } html, body { height:100%; }
+body { margin:0; background:var(--bg); color:var(--fg); font:13px/1.6 -apple-system,"Segoe UI","Microsoft YaHei",sans-serif; -webkit-font-smoothing:antialiased; }
+h1, h2, h3, p { margin:0; } .hidden { display:none !important; } .muted { color:var(--muted); }
+.mono { font-family:Consolas,"Courier New",monospace; font-size:12px; } .spacer { margin-left:auto; } .nowrap { white-space:nowrap; }
+/* 3. 控件 */
+button { font:inherit; padding:6px 12px; color:var(--fg); background:#f6f8fa; border:1px solid #d0d7de; border-radius:5px; cursor:pointer; transition:background .12s,border-color .12s,color .12s; }
+button:hover { background:#eef1f4; } button:disabled { opacity:.5; cursor:not-allowed; }
+button.primary { color:#fff; background:var(--primary); border-color:var(--primary); } button.primary:hover { background:var(--primary-dark); }
+button.sm { padding:3px 9px; font-size:12px; }
+input[type=text], select { font:inherit; width:100%; padding:6px 9px; color:var(--fg); background:#fff; border:1px solid #d0d7de; border-radius:5px; outline:none; transition:border-color .12s,box-shadow .12s; }
+input:focus, select:focus { border-color:var(--primary); box-shadow:0 0 0 3px rgba(31,111,235,.15); }
+input::placeholder { color:#a8b1ba; }
+/* 4. 卡片 / 标签 / 徽标 */
+.card { margin-bottom:14px; background:#fff; border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow); }
+.card > h2 { display:flex; align-items:center; gap:8px; padding:9px 12px; font-size:13px; font-weight:600; background:#fafbfc; border-bottom:1px solid var(--line-soft); border-radius:var(--radius) var(--radius) 0 0; }
+.card > .body { padding:12px; }
+.pill { display:inline-block; padding:0 7px; font-size:11px; font-weight:400; line-height:18px; border-radius:9px; background:#eaeef2; color:#57606a; }
+.pill.ok { color:#116329; background:var(--ok-soft); } .pill.err { color:#a40e26; background:var(--danger-soft); } .pill.warn { color:#7d4e00; background:var(--warn-soft); }
+.pill.blue { color:#0969da; background:#ddf4ff; }
+.tag { display:inline-block; padding:0 7px; font-size:11.5px; line-height:19px; border-radius:10px; white-space:nowrap; background:#eaeef2; color:#57606a; border:1px solid #dfe4e9; }
+.tag.blue { background:#ddf4ff; border-color:#b6e3ff; color:#0969da; } .tag.green { background:var(--ok-soft); border-color:#aceebb; color:#116329; }
+.tag.gray { background:#f0f2f4; border-color:#e2e6ea; color:var(--muted); } .tag.amber { background:var(--warn-soft); border-color:#f5e6a8; color:#7d4e00; }
+.tag.violet { background:#fbefff; border-color:#ecd8ff; color:var(--violet); }
+.tag.red { background:var(--danger-soft); border-color:#ffcecb; color:#a40e26; }
+/* 5. 顶栏（右上角小圆点每 3 秒反映 /spring/state 是否可达） */
+.topbar { display:flex; align-items:center; gap:14px; min-height:54px; padding:10px 20px; color:#fff; background:var(--head); }
+.topbar .sys { display:flex; align-items:baseline; gap:9px; min-width:0; }
+.topbar h1 { display:flex; align-items:center; gap:8px; font-size:15px; white-space:nowrap; }
+.topbar h1 .mark { display:inline-flex; align-items:center; justify-content:center; width:22px; height:22px; font-size:12px; font-weight:700; background:#30363d; border:1px solid #484f58; border-radius:6px; }
+.topbar .env { font-size:11px; color:var(--head-sub); white-space:nowrap; }
+.topbar .who { display:flex; align-items:center; gap:8px; flex-wrap:wrap; justify-content:flex-end; margin-left:auto; }
+.topbar .chip { display:inline-flex; align-items:center; gap:6px; padding:2px 9px; font-size:12px; color:var(--head-sub); background:rgba(255,255,255,.08); border:1px solid rgba(255,255,255,.12); border-radius:11px; }
+.topbar .chip b { color:#fff; }
+.dot { display:inline-block; width:8px; height:8px; border-radius:50%; background:#8b949e; transition:background .2s; }
+.dot.ok { background:#3fb950; animation:pulse 1.8s ease-out infinite; } .dot.err { background:#f85149; }
+@keyframes pulse { 0% { box-shadow:0 0 0 0 rgba(63,185,80,.55); } 100% { box-shadow:0 0 0 7px rgba(63,185,80,0); } }
+/* 6. 布局 + 左侧 208px 导航 */
+.layout { display:flex; align-items:stretch; min-height:calc(100vh - 54px); }
+.sidenav { flex:0 0 208px; width:208px; padding:12px 10px; background:#fff; border-right:1px solid var(--line); }
+.sidenav .nav-title { padding:4px 8px 8px; font-size:11px; letter-spacing:.5px; color:#8b949e; }
+.sidenav a.nav-item { display:flex; align-items:center; gap:8px; padding:8px 10px; margin-bottom:3px; color:#24292f; border-left:3px solid transparent; border-radius:5px; cursor:pointer; }
+.sidenav a.nav-item:hover { background:#f2f5f8; }
+.sidenav a.nav-item.active { font-weight:600; color:#0a4fb5; background:#eaf2ff; border-left-color:var(--primary); }
+.sidenav a.nav-item .ico { width:14px; font-size:11px; text-align:center; color:#8b949e; }
+.sidenav a.nav-item.active .ico { color:var(--primary); }
+.sidenav .nav-hint { margin-top:14px; padding:9px 10px; font-size:11.5px; line-height:1.7; color:var(--muted); background:#fafbfc; border:1px dashed #dfe4e9; border-radius:5px; }
+.content { flex:1 1 auto; min-width:0; padding:16px 18px 40px; }
+.page { display:none; } .page.active { display:block; }
+.page-head { display:flex; align-items:center; gap:10px; flex-wrap:wrap; margin-bottom:12px; }
+.page-head h2 { font-size:15px; } .page-head .desc { font-size:12px; color:var(--muted); }
+/* 7. 概览 */
+.intro h3 { margin-bottom:6px; font-size:13px; } .intro p { font-size:12.5px; line-height:1.9; } .intro p + p { margin-top:4px; } .intro b { color:#0a4fb5; }
+.stat-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:12px; margin-bottom:14px; }
+.stat { position:relative; overflow:hidden; padding:13px 14px; background:#fff; border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow); }
+.stat .k { font-size:12px; color:var(--muted); }
+.stat .v { font-size:24px; font-weight:600; line-height:1.4; letter-spacing:-.5px; }
+.stat .u { margin-left:4px; font-size:12px; font-weight:400; color:var(--muted); }
+.stat .ico { position:absolute; top:8px; right:10px; font-size:18px; color:#e6eaee; }
+.stat.blue .v { color:#0a4fb5; } .stat.green .v { color:var(--ok); } .stat.amber .v { color:var(--warn); } .stat.violet .v { color:var(--violet); }
+.kv-grid { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; }
+.kv-grid .kv-i { padding:7px 9px; background:#fafbfc; border:1px solid var(--line-soft); border-radius:5px; min-width:0; }
+.kv-grid .kv-i .k { font-size:11px; color:var(--muted); } .kv-grid .kv-i .v { font-size:13px; font-weight:600; word-break:break-all; }
+/* 8. 表格 / 代码块 */
+.table-scroll { width:100%; overflow-x:auto; }
+table.grid { width:100%; border-collapse:collapse; font-size:12.5px; }
+table.grid th, table.grid td { padding:7px 10px; text-align:left; vertical-align:top; border-bottom:1px solid var(--line-soft); white-space:nowrap; }
+table.grid th { font-weight:600; color:#57606a; background:#fafbfc; border-bottom:1px solid var(--line); white-space:nowrap; }
+table.grid tbody tr:nth-child(even) { background:#fbfcfd; } table.grid tbody tr:hover { background:#f2f6fb; }
+table.grid tbody tr:last-child td { border-bottom:none; }
+table.grid td.wrap { min-width:180px; white-space:normal; word-break:break-all; }
+table.grid td.empty { padding:26px 10px; text-align:center; color:var(--muted); }
+table.grid tr.row-bad td { background:#fff5f5; }
+pre.code { margin:0; padding:9px 11px; overflow:auto; max-height:240px; font-family:Consolas,"Courier New",monospace; font-size:11.8px; line-height:1.65;
+  color:#0a3069; background:#f6f8fa; border:1px solid var(--line-soft); border-radius:5px; white-space:pre; tab-size:2; }
+pre.code.bad { color:#a40e26; background:#fff5f5; border-color:#ffcecb; }
+pre.code.good { color:#116329; background:#f2fdf5; border-color:#aceebb; }
+pre.resp { margin:0; padding:12px; min-height:56px; max-height:300px; overflow:auto; font-family:Consolas,"Courier New",monospace; font-size:12.5px; line-height:1.7;
+  color:#0a3069; background:#f6f8fa; border:1px solid var(--line-soft); border-radius:5px; white-space:pre-wrap; word-break:break-all; }
+/* 9. 生命周期：竖向时间轴（蓝=Spring 框架调的，琥珀=你的代码被回调） */
+.tl-legend { display:flex; flex-wrap:wrap; align-items:center; gap:8px 18px; margin-bottom:12px; padding:9px 12px; font-size:12px;
+  background:#fafbfc; border:1px solid var(--line-soft); border-radius:5px; }
+.tl-legend .lg { display:inline-flex; align-items:center; gap:6px; }
+.tl-legend .sw { display:inline-block; width:11px; height:11px; border-radius:3px; }
+.tl-legend .sw.s { background:#b6e3ff; border:1px solid #0969da; } .tl-legend .sw.c { background:var(--warn-soft); border:1px solid #d4a72c; }
+.tl { position:relative; padding:2px 0 2px 2px; }
+.tl-item { display:flex; gap:12px; position:relative; padding-bottom:12px; }
+.tl-item:last-child { padding-bottom:0; }
+.tl-rail { position:relative; flex:0 0 26px; display:flex; justify-content:center; }
+.tl-rail::before { content:""; position:absolute; top:26px; bottom:-12px; left:50%; width:2px; margin-left:-1px; background:var(--line); }
+.tl-item:last-child .tl-rail::before { display:none; }
+.tl-no { position:relative; z-index:1; width:24px; height:24px; line-height:20px; text-align:center; font-size:11px; font-weight:600;
+  border-radius:50%; background:#f0f2f4; color:#57606a; border:2px solid #fff; box-shadow:0 0 0 1px var(--line); }
+.tl-item.spring .tl-no { background:#ddf4ff; color:#0969da; box-shadow:0 0 0 1px #b6e3ff; }
+.tl-item.code .tl-no { background:var(--warn-soft); color:#7d4e00; box-shadow:0 0 0 1px #f0df8a; }
+.tl-body { flex:1 1 auto; min-width:0; padding:8px 11px; background:#fff; border:1px solid var(--line); border-left:3px solid #b6e3ff; border-radius:5px; }
+.tl-item.code .tl-body { border-left-color:#d4a72c; }
+.tl-head { display:flex; align-items:center; gap:8px; flex-wrap:wrap; margin-bottom:2px; }
+.tl-head b { font-size:12.5px; word-break:break-all; }
+.tl-src { font-size:11px; color:#8b949e; word-break:break-all; }
+.tl-note { font-size:11.5px; line-height:1.75; color:#424a53; }
+.tl-bracket { display:flex; flex-wrap:wrap; align-items:center; gap:6px; margin-top:10px; padding:9px 11px; font-size:11.8px;
+  background:#eef4ff; border:1px solid #b6d4fe; border-radius:5px; color:#0a3069; }
+/* 10. 设计模式：可点击卡片 + 详情面板 */
+.pat-grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; }
+.pat-card { padding:11px 12px; background:#fff; border:1px solid var(--line); border-left:3px solid var(--violet); border-radius:var(--radius);
+  box-shadow:var(--shadow); cursor:pointer; transition:background .14s,border-color .14s,transform .14s; }
+.pat-card:hover { background:#fbf8ff; border-color:#d8b9f7; transform:translateY(-1px); }
+.pat-card.on { background:#f6efff; border-color:var(--violet); border-left-color:var(--violet); }
+.pat-card .pc-top { display:flex; align-items:center; gap:7px; margin-bottom:5px; }
+.pat-card .pc-name { font-size:13px; font-weight:600; }
+.pat-card .pc-where { font-size:11.5px; line-height:1.7; color:var(--muted); word-break:break-all; }
+.pat-card .pc-foot { margin-top:6px; font-size:11px; color:#8b949e; }
+.detail-box { margin-top:14px; }
+.detail-box .dl { display:grid; grid-template-columns:78px 1fr; gap:6px 12px; font-size:12.5px; }
+.detail-box .dl .dk { padding-top:2px; color:var(--muted); }
+.detail-box .dl .dv { line-height:1.85; }
+.detail-box .dl .dv b { color:#0a4fb5; }
+/* 11. 事务：左错右对 + 中间红/绿徽标 */
+.tx-card { margin-bottom:14px; background:#fff; border:1px solid var(--line); border-radius:var(--radius); box-shadow:var(--shadow); }
+.tx-head { display:flex; align-items:center; gap:9px; flex-wrap:wrap; padding:9px 12px; background:#fafbfc; border-bottom:1px solid var(--line-soft); border-radius:var(--radius) var(--radius) 0 0; }
+.tx-head .tx-no { width:21px; height:21px; line-height:19px; text-align:center; font-size:11px; font-weight:600; color:#57606a; background:#eaeef2; border-radius:50%; }
+.tx-head b { font-size:13px; }
+.tx-body { padding:12px; }
+.tx-vs { display:grid; grid-template-columns:1fr 84px 1fr; gap:10px; align-items:stretch; }
+.tx-side { min-width:0; }
+.tx-side-h { display:flex; align-items:center; gap:6px; margin-bottom:5px; font-size:11.5px; font-weight:600; }
+.tx-side-h .ii { display:inline-flex; align-items:center; justify-content:center; width:15px; height:15px; font-size:9px; color:#fff; border-radius:50%; }
+.tx-side.bad .tx-side-h { color:#a40e26; } .tx-side.bad .ii { background:var(--danger); }
+.tx-side.good .tx-side-h { color:#116329; } .tx-side.good .ii { background:var(--ok); }
+.tx-badge-wrap { display:flex; flex-direction:column; align-items:center; justify-content:center; gap:4px; }
+.tx-badge { display:inline-block; padding:3px 10px; font-size:12px; font-weight:600; border-radius:12px; white-space:nowrap; }
+.tx-badge.ok { color:#116329; background:var(--ok-soft); border:1px solid #aceebb; }
+.tx-badge.bad { color:#a40e26; background:var(--danger-soft); border:1px solid #ffcecb; }
+.tx-arrow { font-size:16px; color:#c3ccd5; }
+.tx-meta { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:8px; margin-top:11px; }
+.tx-meta .mi { padding:7px 9px; background:#fafbfc; border:1px solid var(--line-soft); border-radius:5px; }
+.tx-meta .mi .k { font-size:11px; color:var(--muted); } .tx-meta .mi .v { font-size:12.5px; font-weight:600; word-break:break-all; }
+.tx-note { margin-top:10px; padding:9px 11px; font-size:12px; line-height:1.8; background:#fafbfc; border-left:3px solid var(--line); border-radius:4px; }
+.tx-note.fix { background:#f2fdf5; border-left-color:var(--ok); }
+.tx-note.mech { background:#fffdf5; border-left-color:#d4a72c; }
+.tx-note b { color:#0a4fb5; }
+/* 12. 通用提示块 */
+.conclusion { margin-top:12px; padding:10px 12px; font-size:12.5px; line-height:1.85; color:#663c00; background:var(--warn-soft); border:1px solid #f0df8a; border-left:4px solid #d4a72c; border-radius:5px; }
+.conclusion b { color:#7d4e00; }
+.summary { margin-top:12px; padding:10px 12px; font-size:12.5px; line-height:1.85; color:#0a3069; background:#eef4ff; border:1px solid #b6d4fe; border-left:4px solid var(--primary); border-radius:5px; }
+.notes { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; }
+.notes .nt { padding:9px 11px; font-size:12px; line-height:1.8; background:#fafbfc; border:1px solid var(--line-soft); border-left:3px solid var(--primary); border-radius:5px; }
+.notes .nt b { display:block; margin-bottom:2px; font-size:12.5px; color:#0a4fb5; }
+.form-tip { margin-top:9px; font-size:11.5px; line-height:1.8; color:var(--muted); }
+.bullets { margin:0; padding-left:18px; font-size:12.5px; line-height:1.95; }
+.bullets li { margin-bottom:2px; } .bullets li b { color:#0a4fb5; }
+.split { display:grid; grid-template-columns:1fr 1fr; gap:12px; }
+.ac-list { max-height:220px; overflow:auto; padding:8px 10px; font-family:Consolas,"Courier New",monospace; font-size:11.5px; line-height:1.8;
+  color:#57606a; background:#fafbfc; border:1px solid var(--line-soft); border-radius:5px; }
+.ac-list .ac-i { padding:1px 0; word-break:break-all; }
+.ac-list .ac-i.mine { color:#0a4fb5; font-weight:600; }
+.ac-list .ac-i .mk { display:inline-block; width:14px; color:#b6bfc9; }
+/* 13. 加载动画条（AOP 实验点击后的一小段视觉反馈） */
+.busy-bar { height:3px; overflow:hidden; background:#eaeef2; border-radius:2px; }
+.busy-bar i { display:block; width:40%; height:100%; background:var(--primary); border-radius:2px; animation:slide 1.1s ease-in-out infinite; }
+@keyframes slide { 0% { margin-left:-40%; } 100% { margin-left:100%; } }
+/* 14. toast / 空状态 */
+#toastRoot { position:fixed; top:14px; right:14px; z-index:90; display:flex; flex-direction:column; align-items:flex-end; gap:8px; pointer-events:none; }
+.toast { min-width:220px; max-width:380px; padding:9px 13px; font-size:12.5px; color:#fff; border-radius:6px; box-shadow:0 6px 18px rgba(27,31,36,.28); animation:slidein .18s ease-out; }
+.toast.ok { background:var(--ok); } .toast.err { background:var(--danger); } .toast.info { background:var(--head); }
+.toast.out { opacity:0; transform:translateX(12px); transition:all .22s ease-in; } .toast .t-ico { margin-right:6px; font-weight:700; }
+@keyframes slidein { from { opacity:0; transform:translateX(16px); } to { opacity:1; transform:none; } }
+.empty-box { padding:26px 12px; font-size:12.5px; color:var(--muted); text-align:center; }
+.empty-box .big { display:block; margin-bottom:6px; font-size:20px; color:#c3ccd5; }
+/* 15. 响应式：窄屏侧栏变顶部横向标签 */
+@media (max-width:900px) {
+  .topbar { flex-wrap:wrap; gap:8px; padding:9px 12px; } .topbar .who { width:100%; justify-content:flex-start; margin-left:0; }
+  .layout { flex-direction:column; min-height:0; }
+  .sidenav { display:flex; flex:0 0 auto; width:100%; gap:6px; padding:8px 10px; overflow-x:auto; border-right:none; border-bottom:1px solid var(--line); }
+  .sidenav .nav-title, .sidenav .nav-hint { display:none; }
+  .sidenav a.nav-item { margin-bottom:0; padding:6px 12px; white-space:nowrap; border-left:none; border-bottom:2px solid transparent; border-radius:5px 5px 0 0; }
+  .sidenav a.nav-item.active { border-left-color:transparent; border-bottom-color:var(--primary); }
+  .content { padding:12px 10px 32px; }
+  .stat-grid, .kv-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .pat-grid { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .notes, .split { grid-template-columns:1fr; }
+  .tx-vs { grid-template-columns:1fr; }
+  .tx-badge-wrap { flex-direction:row; justify-content:flex-start; gap:8px; }
+  .tx-arrow { display:none; }
+  .tx-meta { grid-template-columns:1fr; }
+}
+@media (max-width:560px) {
+  .stat-grid, .kv-grid, .pat-grid { grid-template-columns:1fr; } .detail-box .dl { grid-template-columns:1fr; }
+}
+</style>
+</head>
+<body>
+<!-- 顶部条：模块名 + 端口 + 版本 与 服务状态小圆点（由 /spring/state 驱动，3 秒一次） -->
+<div class="topbar">
+  <div class="sys">
+    <h1><span class="mark">S</span>Spring 深水区实验台</h1>
+    <span class="env" id="svcEnv">lab-spring · HTTP 8188</span>
+  </div>
+  <div class="who">
+    <span class="chip">Boot <b>2.7.18</b></span>
+    <span class="chip">JDK <b>8</b></span>
+    <span class="chip">网关 <b>/spring/**</b></span>
+    <span class="chip"><i class="dot" id="statusDot"></i><span id="statusText">检测中…</span></span>
+  </div>
+</div>
+<div class="layout">
+  <!-- 左侧导航：概览 + 6 个实验视图 -->
+  <nav class="sidenav" id="sideNav">
+    <div class="nav-title">实验视图</div>
+    <a class="nav-item active" data-view="overview"><span class="ico">▣</span>概览</a>
+    <a class="nav-item" data-view="lifecycle"><span class="ico">⏱</span>生命周期时序</a>
+    <a class="nav-item" data-view="di"><span class="ico">⇉</span>依赖注入</a>
+    <a class="nav-item" data-view="autoconfig"><span class="ico">⚙</span>自动装配</a>
+    <a class="nav-item" data-view="patterns"><span class="ico">◈</span>设计模式</a>
+    <a class="nav-item" data-view="aop"><span class="ico">◐</span>AOP 代理</a>
+    <a class="nav-item" data-view="tx"><span class="ico">⇄</span>事务失效</a>
+    <div class="nav-hint">这一页只做一件事：把 Spring 里真正看不见的东西——bean 的初始化顺序、同类型多 bean 的仲裁、自动配置的生效条件、代理的边界、事务的失效——变成能逐行读的时间轴和对比。</div>
+  </nav>
+  <main class="content">
+    <!-- 视图 1：概览 -->
+    <section class="page active" id="page-overview">
+      <div class="page-head">
+        <h2>概览</h2><span class="desc">lab-spring 的运行时状态 · 每 3 秒自动刷新</span>
+        <span class="spacer"></span><span class="muted mono" id="ovTime">尚未刷新</span>
+        <button type="button" class="sm" id="btnOvRefresh">刷新</button>
+        <button type="button" class="sm" id="btnOvReset">重置实验记录</button>
+      </div>
+      <div class="card intro">
+        <div class="body">
+          <h3>这个模块在证明什么</h3>
+          <p>这是 <b class="mono">lab-spring</b>，HTTP 端口 <b>8188</b>，注册到 Nacos 的服务名 <b class="mono">lab-spring</b>，网关用 <b class="mono">/spring/**</b> → <b class="mono">lb://lab-spring</b> 把请求转发过来——所以页面里所有请求都写相对路径 <span class="mono">/spring/...</span>，没有一处跨域。</p>
+          <p class="muted">六个实验分别对应六个"文档读了但没真看懂"的点：bean 的初始化回调到底谁先谁后、同类型三个实现 Spring 凭什么挑中一个、<span class="mono">@ConditionalOnMissingBean</span> 凭什么能让你覆盖默认实现、设计模式在我们自己的代码里落在了哪一行、AOP 代理为什么对 private 方法和 this 自调用无效、事务为什么会失效。每一条都由真实运行结果驱动，不是静态文案。</p>
+        </div>
+      </div>
+      <div class="stat-grid">
+        <div class="stat blue"><div class="k">容器内 bean 定义</div><div class="v" id="statBeans">—<span class="u">个</span></div><div class="ico">◫</div></div>
+        <div class="stat green"><div class="k">自动配置类</div><div class="v" id="statAuto">—<span class="u">条</span></div><div class="ico">⚙</div></div>
+        <div class="stat amber"><div class="k">AOP 代理方式</div><div class="v" id="statAop" style="font-size:19px;padding-top:5px">—</div><div class="ico">◐</div></div>
+        <div class="stat violet"><div class="k">HTTP 端口</div><div class="v" id="statPort">—<span class="u">口</span></div><div class="ico">◈</div></div>
+      </div>
+      <div class="card">
+        <h2>运行时快照 <span class="pill">GET /spring/state</span></h2>
+        <div class="body"><div class="kv-grid" id="ovKv"><div class="empty-box"><span class="big">◌</span>加载中…</div></div></div>
+      </div>
+      <div class="card">
+        <h2>六个实验入口</h2>
+        <div class="body">
+          <div class="notes">
+            <div class="nt"><b>生命周期时序</b>bean 从构造到 afterSingletonsInstantiated 的完整回调顺序，含 BeanPostProcessor 的两夹位置。</div>
+            <div class="nt"><b>依赖注入</b>同类型三个实现时的四种注入方式，以及 Spring 的仲裁顺序与被抛弃时的报错原文。</div>
+            <div class="nt"><b>自动装配</b>spring.factories 里到底声明了什么、@Conditional 怎么决定谁生效、用户 bean 为什么能赢。</div>
+            <div class="nt"><b>设计模式</b>十个模式在本仓库里的真实类名与方法名，点开看"不用它会怎样"。</div>
+            <div class="nt"><b>AOP 代理</b>代理类名长什么样、哪些方法真被拦截、private 与 this 自调用为什么漏掉。</div>
+            <div class="nt"><b>事务失效</b>六个经典失效场景，左错右对，跑完直接用内存账本的余额说话。</div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 视图 2：生命周期时序 -->
+    <section class="page" id="page-lifecycle">
+      <div class="page-head">
+        <h2>生命周期时序</h2><span class="desc">一个 bean 从 new 到 ready 的全部回调 · 顺序是容器写死的</span>
+        <span class="spacer"></span><span class="muted mono" id="lcTotal">—</span>
+        <button type="button" class="sm" id="btnLcRefresh">重新读取</button>
+      </div>
+      <div class="card">
+        <div class="body">
+          <div class="tl-legend" id="lcLegend"><span class="muted">加载中…</span></div>
+          <div class="tl" id="lcTimeline"><div class="empty-box"><span class="big">◌</span>加载中…</div></div>
+          <div id="lcBracket"></div>
+        </div>
+      </div>
+      <div class="card">
+        <h2>三个初始化回调的固定顺序 <span class="pill">背下来</span></h2>
+        <div class="body">
+          <div class="table-scroll">
+            <table class="grid">
+              <thead><tr><th>顺序</th><th>回调</th><th>说明</th><th>典型用途</th></tr></thead>
+              <tbody id="lcFixedTbody"><tr><td class="empty" colspan="4">加载中…</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <h2>标本 bean 的实时状态 <span class="pill">@Bean(initMethod) 声明</span></h2>
+        <div class="body"><div class="kv-grid" id="lcProbe"><div class="empty-box"><span class="big">◌</span>加载中…</div></div></div>
+      </div>
+      <div class="card">
+        <h2>这份时间轴要说明的三件事</h2>
+        <div class="body"><div class="notes" id="lcConclusions"><div class="empty-box"><span class="big">◌</span>加载中…</div></div></div>
+      </div>
+    </section>
+
+    <!-- 视图 3：依赖注入 -->
+    <section class="page" id="page-di">
+      <div class="page-head">
+        <h2>依赖注入</h2><span class="desc">三个 PaymentGateway 实现同时存在时，Spring 怎么挑</span>
+        <span class="spacer"></span><span class="muted mono" id="diCandCount">—</span>
+        <button type="button" class="sm" id="btnDiRefresh">重新读取</button>
+      </div>
+      <div class="card">
+        <h2>候选 bean <span class="pill" id="diCandPill">—</span></h2>
+        <div class="body"><div id="diCandidates"><div class="empty-box"><span class="big">◌</span>加载中…</div></div>
+          <p class="form-tip">这三个实现都没有 <span class="mono">@Primary</span>，所以"按类型注入单个"必然歧义——这正是下面四种写法的分水岭。</p>
+        </div>
+      </div>
+      <div class="card">
+        <h2>四种注入方式各自拿到了谁 <span class="pill">同一份接口，四种容器语义</span></h2>
+        <div class="body">
+          <div class="table-scroll">
+            <table class="grid">
+              <thead><tr><th>方式</th><th>注入结果</th><th>代码</th><th>去掉约束会怎样</th></tr></thead>
+              <tbody id="diModesTbody"><tr><td class="empty" colspan="4">加载中…</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <h2>@Autowired 的解析顺序 <span class="pill">类型 → Qualifier → Primary → 名字兜底 → 报错</span></h2>
+        <div class="body">
+          <div class="table-scroll">
+            <table class="grid">
+              <thead><tr><th>#</th><th>容器做的动作</th><th>判断依据</th><th>结果</th></tr></thead>
+              <tbody id="diOrderTbody"><tr><td class="empty" colspan="4">加载中…</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <h2>真的少了 Qualifier 会怎样 <span class="pill err" id="diErrPill">现场抛</span></h2>
+        <div class="body">
+          <div class="kv-grid" id="diErrKv" style="grid-template-columns:repeat(3,minmax(0,1fr));margin-bottom:10px"></div>
+          <pre class="resp" id="diErrMsg">加载中…</pre>
+        </div>
+      </div>
+      <div class="card">
+        <h2>Map&lt;String, PaymentGateway&gt; 为什么是最优雅的策略模式</h2>
+        <div class="body"><div id="diMapStrategy"><div class="empty-box"><span class="big">◌</span>加载中…</div></div></div>
+      </div>
+      <div class="card">
+        <h2>构造器注入 vs 字段注入</h2>
+        <div class="body">
+          <div class="table-scroll">
+            <table class="grid">
+              <thead><tr><th>维度</th><th>构造器注入</th><th>字段注入 @Autowired</th></tr></thead>
+              <tbody id="diCtorTbody"><tr><td class="empty" colspan="3">加载中…</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 视图 4：自动装配 -->
+    <section class="page" id="page-autoconfig">
+      <div class="page-head">
+        <h2>自动装配</h2><span class="desc">@EnableAutoConfiguration 到底读了什么、条件怎么生效</span>
+        <span class="spacer"></span><span class="muted mono" id="acCount">—</span>
+        <button type="button" class="sm" id="btnAcRefresh">重新读取</button>
+      </div>
+      <div class="card">
+        <h2>当前生效的 GreetingService <span class="pill" id="acEffPill">—</span></h2>
+        <div class="body"><div class="kv-grid" id="acEffective" style="grid-template-columns:repeat(4,minmax(0,1fr))"><div class="empty-box"><span class="big">◌</span>加载中…</div></div>
+          <div id="acSwitchTip"></div>
+        </div>
+      </div>
+      <div class="card">
+        <h2>@ConditionalOnProperty 的四种取值 <span class="pill warn">启动时生效，运行期改不了</span></h2>
+        <div class="body">
+          <div class="table-scroll">
+            <table class="grid">
+              <thead><tr><th>条件</th><th>什么时候成立</th><th>本项目为什么这么写</th></tr></thead>
+              <tbody id="acCondTbody"><tr><td class="empty" colspan="3">加载中…</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <h2>spring.factories 里声明了什么 <span class="pill" id="acEntryPill">—</span></h2>
+        <div class="body">
+          <div class="split">
+            <div>
+              <p class="form-tip" style="margin-top:0;margin-bottom:6px">从全部 <span class="mono">META-INF/spring.factories</span> 里读到的 <span class="mono">EnableAutoConfiguration</span> 条目（蓝色 = 本模块自己注册的）：</p>
+              <div class="ac-list" id="acEntries"><div class="empty-box"><span class="big">◌</span>加载中…</div></div>
+            </div>
+            <div>
+              <p class="form-tip" style="margin-top:0;margin-bottom:6px">本模块注册的那一条，以及它提供的 bean：</p>
+              <div class="kv-grid" id="acSelf" style="grid-template-columns:1fr"><div class="empty-box"><span class="big">◌</span>加载中…</div></div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <h2>@EnableAutoConfiguration 的四步</h2>
+        <div class="body">
+          <div class="table-scroll">
+            <table class="grid">
+              <thead><tr><th>#</th><th>动作</th><th>细节</th></tr></thead>
+              <tbody id="acStepsTbody"><tr><td class="empty" colspan="3">加载中…</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <h2>为什么 @ConditionalOnMissingBean 是自动配置的灵魂</h2>
+        <div class="body"><div id="acSoul"><div class="empty-box"><span class="big">◌</span>加载中…</div></div></div>
+      </div>
+    </section>
+
+    <!-- 视图 5：设计模式 -->
+    <section class="page" id="page-patterns">
+      <div class="page-head">
+        <h2>设计模式</h2><span class="desc">不是一个玩具 Demo，而是本仓库里真实存在的十处代码</span>
+        <span class="spacer"></span><span class="muted mono" id="patCount">—</span>
+        <button type="button" class="sm" id="btnPatRefresh">重新读取</button>
+      </div>
+      <div class="card">
+        <div class="body">
+          <p class="form-tip" style="margin:0 0 10px">点任意一张卡片，看它落在哪个类的哪一行、为什么需要它、以及"不用它会怎样"。</p>
+          <div class="pat-grid" id="patGrid"><div class="empty-box"><span class="big">◌</span>加载中…</div></div>
+        </div>
+      </div>
+      <div class="card" id="patDetailCard" style="display:none">
+        <h2>模式详情 <span class="pill violet" id="patDetailPill">—</span><span class="spacer"></span><button type="button" class="sm" id="btnPatClose">收起</button></h2>
+        <div class="body"><div class="detail-box" id="patDetail"></div></div>
+      </div>
+      <div class="card">
+        <h2>「不要为了用而用」的三条判据</h2>
+        <div class="body"><div class="notes" id="patPrinciple"><div class="empty-box"><span class="big">◌</span>加载中…</div></div></div>
+      </div>
+    </section>
+
+    <!-- 视图 6：AOP 代理 -->
+    <section class="page" id="page-aop">
+      <div class="page-head">
+        <h2>AOP 代理</h2><span class="desc">代理类名、被拦截的方法、以及漏掉的两种方法</span>
+        <span class="spacer"></span><span class="muted mono" id="aopTime">尚未运行</span>
+        <button type="button" class="primary" id="btnAopRun">运行一次</button>
+      </div>
+      <div class="card">
+        <div class="body">
+          <p class="form-tip" style="margin:0">点"运行一次"会依次调用 <span class="mono">pay()</span>、<span class="mono">settleFromOutside()</span>、<span class="mono">payThenSettle()</span> 三个方法，<span class="mono">@Timed</span> 切面把每次真实耗时记下来。private 方法和 this 自调用也在这一轮里被调用，但不会被记录——这个"缺失"就是本实验的结论。</p>
+          <div class="busy-bar hidden" id="aopBusy"><i></i></div>
+        </div>
+      </div>
+      <div class="card" id="aopResultCard" style="display:none">
+        <h2>代理身份 <span class="pill" id="aopTypePill">—</span></h2>
+        <div class="body">
+          <div class="kv-grid" id="aopKv" style="grid-template-columns:repeat(2,minmax(0,1fr))"></div>
+          <div class="summary" id="aopExplain"></div>
+        </div>
+      </div>
+      <div class="card" id="aopHitCard" style="display:none">
+        <h2>真正被拦截的调用 <span class="pill ok" id="aopHitPill">0 次</span></h2>
+        <div class="body">
+          <div class="table-scroll">
+            <table class="grid">
+              <thead><tr><th>方法</th><th>标签</th><th>耗时</th><th>结果</th><th>慢阈值</th></tr></thead>
+              <tbody id="aopHitTbody"></tbody>
+            </table>
+          </div>
+          <p class="form-tip" id="aopCallLog"></p>
+        </div>
+      </div>
+      <div class="card" id="aopMissCard" style="display:none">
+        <h2>没有被拦截的调用 <span class="pill err">三种失效</span></h2>
+        <div class="body">
+          <div class="table-scroll">
+            <table class="grid">
+              <thead><tr><th>方法</th><th>为什么没被拦</th><th>怎么改</th></tr></thead>
+              <tbody id="aopMissTbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+      <div class="card" id="aopExpCard" style="display:none">
+        <h2>预期与实际对照</h2>
+        <div class="body">
+          <div class="table-scroll">
+            <table class="grid">
+              <thead><tr><th>目标</th><th>类型</th><th>预期</th><th>原因</th></tr></thead>
+              <tbody id="aopExpTbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+      <div class="card" id="aopMechCard" style="display:none">
+        <h2>代理是在哪一步织进去的</h2>
+        <div class="body">
+          <div id="aopMech"></div>
+        </div>
+      </div>
+      <div class="card" id="aopFixCard" style="display:none">
+        <h2>自调用失效的三种修法</h2>
+        <div class="body">
+          <div class="table-scroll">
+            <table class="grid">
+              <thead><tr><th>修法</th><th>怎么写</th><th>优点</th><th>代价</th></tr></thead>
+              <tbody id="aopFixTbody"></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- 视图 7：事务失效 -->
+    <section class="page" id="page-tx">
+      <div class="page-head">
+        <h2>事务失效</h2><span class="desc">不接数据库，用内存账本的余额变化证明"到底回滚了没有"</span>
+        <span class="spacer"></span><span class="muted mono" id="txSummary">—</span>
+        <button type="button" class="sm" id="btnTxRefresh">重跑六个场景</button>
+      </div>
+      <div class="card">
+        <div class="body">
+          <div class="stat-grid" style="margin-bottom:0">
+            <div class="stat blue"><div class="k">场景总数</div><div class="v" id="txTotal">—<span class="u">个</span></div><div class="ico">◫</div></div>
+            <div class="stat amber"><div class="k">失效个数</div><div class="v" id="txFailed">—<span class="u">个</span></div><div class="ico">⚠</div></div>
+            <div class="stat green"><div class="k">账户初始余额</div><div class="v" id="txInit">—</div><div class="ico">◈</div></div>
+            <div class="stat violet"><div class="k">当前账本</div><div class="v" id="txLedger" style="font-size:15px;padding-top:9px">—</div><div class="ico">▤</div></div>
+          </div>
+        </div>
+      </div>
+      <div id="txScenes"><div class="card"><div class="body"><div class="empty-box"><span class="big">◌</span>加载中…</div></div></div></div>
+      <div class="card">
+        <h2>事务的本质</h2>
+        <div class="body"><div class="notes" id="txEssence"><div class="empty-box"><span class="big">◌</span>加载中…</div></div></div>
+      </div>
+      <div class="card">
+        <h2>七种传播行为 <span class="pill">一句话记住各自场景</span></h2>
+        <div class="body">
+          <div class="table-scroll">
+            <table class="grid">
+              <thead><tr><th>传播行为</th><th>别名</th><th>行为</th><th>什么时候用</th></tr></thead>
+              <tbody id="txPropTbody"><tr><td class="empty" colspan="4">加载中…</td></tr></tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+      <div class="card">
+        <h2>上线前的自查清单</h2>
+        <div class="body"><ul class="bullets" id="txChecklist"><li class="muted">加载中…</li></ul></div>
+      </div>
+    </section>
+  </main>
+</div>
+<div id="toastRoot"></div>
+<script>
+(function () {
+  'use strict';
+  // 所有请求都写相对路径：网关已经把 /spring/** 原样转发到 lb://lab-spring，
+  // 页面本身也由网关托管，同源，不需要任何 base 前缀或 CORS 配置。
+  var URL_STATE      = '/spring/state';
+  var URL_LIFECYCLE  = '/spring/lab/lifecycle';
+  var URL_DI         = '/spring/lab/di';
+  var URL_AUTOCONFIG = '/spring/lab/autoconfig';
+  var URL_PATTERNS   = '/spring/lab/patterns';
+  var URL_AOP        = '/spring/lab/aop';
+  var URL_TX         = '/spring/lab/tx';
+  var URL_RESET      = '/spring/admin/reset';
+  var POLL_MS = 3000;   // 顶栏圆点与概览的刷新周期
+  var state = {
+    view: 'overview',
+    online: false,
+    loaded: {},          // 各视图是否已首次加载，避免每次切页都重跑实验
+    polling: false,      // 防止 3 秒轮询重入
+    patterns: [],        // /spring/lab/patterns 的 patterns 数组
+    activePattern: ''    // 当前展开的模式 key
+  };
+  // ---------- 1. DOM 与格式化小工具 ----------
+  function $(id) { return document.getElementById(id); }
+  // 所有插入 innerHTML 的动态文本都必须走这里：接口返回的类名、方法名、备注
+  // 全部来自后端，这是本页面唯一的 XSS 防线。
+  function esc(v) {
+    return String(v === null || v === undefined ? '' : v).replace(/&/g, '&amp;')
+      .replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
+  }
+  function pad2(n) { return (n < 10 ? '0' : '') + n; }
+  function fmtInt(v) { var n = Number(v); return isNaN(n) ? '0' : String(Math.round(n)).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+  function fmtMs(v) { var n = Number(v); return isNaN(n) ? '— ms' : fmtInt(Math.round(n)) + ' ms'; }
+  function fmtClock(d) { return pad2(d.getHours()) + ':' + pad2(d.getMinutes()) + ':' + pad2(d.getSeconds()); }
+  function numOr(v, dft) { var n = Number(v); return isNaN(n) ? dft : n; }
+  function emptyHtml(txt) { return '<div class="empty-box"><span class="big">◌</span>' + esc(txt) + '</div>'; }
+  // 后端给的时间可能是字符串也可能是数组，统一转成"HH:mm:ss"
+  function clockOf(v) {
+    if (!v) return '—';
+    if (typeof v === 'string') return v.length > 11 ? v.substring(11, 19) : v;
+    if (Object.prototype.toString.call(v) === '[object Array]' && v.length >= 6) {
+      return pad2(numOr(v[3], 0)) + ':' + pad2(numOr(v[4], 0)) + ':' + pad2(numOr(v[5], 0));
+    }
+    return String(v);
+  }
+  // ---------- 2. toast ----------
+  function toast(msg, kind) {
+    var type = kind || 'info';
+    var el = document.createElement('div');
+    el.className = 'toast ' + type;
+    el.innerHTML = '<span class="t-ico">' + (type === 'ok' ? '✔' : (type === 'err' ? '✕' : 'ℹ')) + '</span>' + esc(msg);
+    $('toastRoot').appendChild(el);
+    window.setTimeout(function () {
+      el.className = el.className + ' out';
+      window.setTimeout(function () { if (el.parentNode) el.parentNode.removeChild(el); }, 240);
+    }, 2600);
+  }
+  // ---------- 3. 请求封装 ----------
+  // 统一信封 {"code":200,"msg":"ok","data":...}；三类失败必须分开处理：
+  // 网络层挂了 / HTTP 非 2xx / 业务码非 200 / data 为空，否则页面上只会显示"没反应"。
+  function ApiError(kind, msg, code) { this.kind = kind; this.message = msg; this.code = code; this.api = true; }
+  function api(url, opt) {
+    return fetch(url, opt).then(function (res) {
+      return res.text().then(function (txt) {
+        var json = null;
+        try { json = txt ? JSON.parse(txt) : null; } catch (e) { json = null; }
+        if (!json) throw new ApiError('json', '响应不是合法 JSON（HTTP ' + res.status + '）', res.status);
+        if (!res.ok) throw new ApiError('http', json.msg || ('请求失败 HTTP ' + res.status), res.status);
+        if (json.code !== 200) throw new ApiError('code', json.msg || '接口返回非 200 业务码', json.code);
+        if (json.data === null || json.data === undefined) throw new ApiError('data', json.msg || '响应 data 为空', json.code);
+        return json.data;
+      });
+    }).catch(function (err) {
+      if (err && err.api) throw err;
+      throw new ApiError('net', '网络异常，无法请求 ' + url, 0);
+    });
+  }
+  function getJson(url) { return api(url, { method: 'GET', cache: 'no-store', headers: { 'Accept': 'application/json' } }); }
+  function postJson(url, body) {
+    var cfg = { method: 'POST', cache: 'no-store', headers: { 'Accept': 'application/json' } };
+    if (body !== undefined) { cfg.headers['Content-Type'] = 'application/json'; cfg.body = JSON.stringify(body); }
+    return api(url, cfg);
+  }
+  function toastErr(err, where) {
+    var prefix = where ? (where + '：') : '';
+    if (!err || !err.api) { toast(prefix + '未知错误', 'err'); return; }
+    if (err.kind === 'net') toast(prefix + '网络异常，接口不可达', 'err');
+    else if (err.kind === 'data') toast(prefix + '响应 data 为空（' + err.message + '）', 'err');
+    else if (err.kind === 'code') toast(prefix + '业务码 ' + err.code + '：' + err.message, 'err');
+    else toast(prefix + err.message, 'err');
+  }
+  function setBusy(btn, on, label) {
+    if (!btn) return;
+    if (on) { btn.setAttribute('data-old-text', btn.textContent); btn.disabled = true; btn.textContent = label || '处理中…'; }
+    else {
+      var old = btn.getAttribute('data-old-text');
+      btn.disabled = false;
+      if (old) btn.textContent = old;
+      btn.removeAttribute('data-old-text');
+    }
+  }
+  function kv(k, v) {
+    return '<div class="kv-i"><div class="k">' + esc(k) + '</div><div class="v">' + esc(v) + '</div></div>';
+  }
+  function notes(items, cls) {
+    var html = '', i, it;
+    for (i = 0; i < items.length; i++) {
+      it = items[i] || {};
+      html += '<div class="nt"><b>' + esc(it.title || '') + '</b>' + esc(it.text || '') + '</div>';
+    }
+    return html || emptyHtml('没有内容');
+  }
+  // ---------- 4. 视图切换（首次进入才加载） ----------
+  var VIEW_ENTER = {
+    overview: function () { refreshState(false); },
+    lifecycle: function () { loadLifecycle(); },
+    di: function () { loadDi(); },
+    autoconfig: function () { loadAutoConfig(); },
+    patterns: function () { loadPatterns(); },
+    aop: function () { },
+    tx: function () { loadTx(); }
+  };
+  function goView(name) {
+    if (!VIEW_ENTER[name]) return;
+    state.view = name;
+    var navs = document.querySelectorAll('.sidenav .nav-item'), i;
+    for (i = 0; i < navs.length; i++) navs[i].className = navs[i].getAttribute('data-view') === name ? 'nav-item active' : 'nav-item';
+    var pages = document.querySelectorAll('.page');
+    for (i = 0; i < pages.length; i++) pages[i].className = pages[i].id === 'page-' + name ? 'page active' : 'page';
+    VIEW_ENTER[name]();
+    window.scrollTo(0, 0);
+  }
+  // ---------- 5. 概览 / 状态 ----------
+  function setOnline(on) {
+    state.online = !!on;
+    var d = $('statusDot'), t = $('statusText');
+    if (d) d.className = on ? 'dot ok' : 'dot err';
+    if (t) t.textContent = on ? 'lab-spring 在线' : 'lab-spring 离线';
+  }
+  function refreshState(manual) {
+    return getJson(URL_STATE).then(function (d) {
+      setOnline(true);
+      $('ovTime').textContent = '刷新于 ' + fmtClock(new Date());
+      $('statBeans').innerHTML = esc(fmtInt(d.beanCount)) + '<span class="u">个</span>';
+      $('statAuto').innerHTML = esc(fmtInt(d.autoConfigCount)) + '<span class="u">条</span>';
+      $('statPort').innerHTML = esc(d.port || '8188') + '<span class="u">口</span>';
+      var aopTxt = d.aopProxyTargetClass ? 'CGLIB（强制）' : 'JDK 优先';
+      $('statAop').textContent = aopTxt;
+      $('ovKv').innerHTML =
+        kv('服务名', d.service) + kv('端口', d.port) + kv('bean 定义数', d.beanCount) +
+        kv('自动配置条目', d.autoConfigCount) + kv('AOP proxyTargetClass', String(d.aopProxyTargetClass)) +
+        kv('yml 里的同名开关', String(d.aopProxyTargetClassProperty)) + kv('切面总开关', String(d.aopEnabled)) +
+        kv('active profiles', (d.profiles && d.profiles.length) ? d.profiles.join(', ') : '（无）') +
+        kv('服务器时间', clockOf(d.now));
+      if (manual) toast('概览已刷新', 'ok');
+      return true;
+    }).catch(function (err) {
+      setOnline(false);
+      $('ovTime').textContent = '刷新失败';
+      if (manual) toastErr(err, '概览');
+      return false;
+    });
+  }
+  // 3 秒轮询：只刷顶栏圆点与概览，不打断正在看的其它视图
+  function tickPoll() {
+    if (state.polling) return;
+    if (state.view !== 'overview') {
+      getJson(URL_STATE).then(function () { setOnline(true); }).catch(function () { setOnline(false); });
+      return;
+    }
+    state.polling = true;
+    refreshState(false).then(function () { state.polling = false; }, function () { state.polling = false; });
+  }
+  function schedulePoll() { window.setInterval(tickPoll, POLL_MS); }
+  // ---------- 6. 实验 1：生命周期 ----------
+  function loadLifecycle() {
+    return getJson(URL_LIFECYCLE).then(function (d) {
+      state.loaded.lifecycle = true;
+      renderLifecycle(d);
+    }).catch(function (err) {
+      $('lcTimeline').innerHTML = emptyHtml('生命周期数据加载失败');
+      toastErr(err, '生命周期');
+    });
+  }
+  function renderLifecycle(d) {
+    $('lcTotal').textContent = '共 ' + fmtInt(d.total) + ' 步';
+    // 图例：谁调用的，决定节点颜色
+    var lg = d.legend || [], i, h = '';
+    for (i = 0; i < lg.length; i++) {
+      var isSpring = String(lg[i].name || '').toLowerCase().indexOf('spring') >= 0;
+      h += '<span class="lg"><span class="sw ' + (isSpring ? 's' : 'c') + '"></span><b>' + esc(lg[i].name) + '</b>'
+        + '<span class="muted">' + esc(lg[i].desc || lg[i].note || '') + '</span></span>';
+    }
+    $('lcLegend').innerHTML = h || '<span class="muted">无图例</span>';
+    // 竖向时间轴
+    var steps = d.steps || [], j, s, owner, tl = '';
+    for (j = 0; j < steps.length; j++) {
+      s = steps[j];
+      owner = (s.owner === 'spring') ? 'spring' : 'code';
+      tl += '<div class="tl-item ' + owner + '">'
+        + '<div class="tl-rail"><span class="tl-no">' + esc(s.order) + '</span></div>'
+        + '<div class="tl-body">'
+        + '<div class="tl-head"><b>' + esc(s.phase) + '</b>'
+        + '<span class="tag ' + (owner === 'spring' ? 'blue' : 'amber') + '">' + (owner === 'spring' ? 'Spring 框架调的' : '你的代码被回调') + '</span>'
+        + '</div>'
+        + '<div class="tl-src mono">' + esc(s.source) + '</div>'
+        + '<div class="tl-note">' + esc(s.note) + '</div>'
+        + '</div></div>';
+    }
+    $('lcTimeline').innerHTML = tl || emptyHtml('时间轴为空（可能被 /spring/admin/reset 重置过）');
+    // BPP 的两夹：这是本实验最重要的一句话
+    var b = d.bracket || {};
+    if (b.text) {
+      $('lcBracket').innerHTML = '<div class="tl-bracket"><span class="tag blue">BPP 第一夹 @ ' + esc(b.before) + '</span>'
+        + '<span class="muted">包住了</span>'
+        + '<span class="tag amber">@PostConstruct @ ' + esc(b.postConstruct) + '</span>'
+        + '<span class="tag amber">afterPropertiesSet @ ' + esc(b.afterPropertiesSet) + '</span>'
+        + '<span class="tag amber">initMethod @ ' + esc(b.initMethod) + '</span>'
+        + '<span class="tag blue">BPP 第二夹 @ ' + esc(b.after) + '</span>'
+        + '<span class="tag violet">SmartInitializingSingleton @ ' + esc(b.smartInitializingSingleton) + '</span>'
+        + '<span class="spacer"></span><span>' + (b.wrapped ? '<b style="color:#116329">✔ 初始化回调确实被两次 BPP 包住</b>' : '<b style="color:#a40e26">✕ 顺序异常</b>') + '</span></div>'
+        + '<div class="summary">' + esc(b.text) + '</div>';
+    } else {
+      $('lcBracket').innerHTML = '';
+    }
+    // 固定顺序表
+    var fx = d.fixedOrder || [], k, rows = '';
+    for (k = 0; k < fx.length; k++) {
+      rows += '<tr><td class="nowrap">' + esc(k + 1) + '</td><td class="nowrap"><b>' + esc(fx[k].name) + '</b></td>'
+        + '<td class="wrap">' + esc(fx[k].desc) + '</td><td class="wrap muted">' + esc(fx[k].note) + '</td></tr>';
+    }
+    $('lcFixedTbody').innerHTML = rows || '<tr><td class="empty" colspan="4">无</td></tr>';
+    // 标本 bean 状态
+    var p = d.probe || {};
+    $('lcProbe').innerHTML = kv('bean 名', p.beanName) + kv('拿到 BeanFactory', String(p.hasBeanFactory))
+      + kv('拿到 ApplicationContext', String(p.hasApplicationContext)) + kv('上下文实现类', p.applicationContextType);
+    // 三件事
+    $('lcConclusions').innerHTML = notes(d.conclusions || []);
+  }
+  // ---------- 7. 实验 2：依赖注入 ----------
+  function loadDi() {
+    return getJson(URL_DI).then(function (d) {
+      state.loaded.di = true;
+      renderDi(d);
+    }).catch(function (err) { toastErr(err, '依赖注入'); });
+  }
+  function renderDi(d) {
+    var cands = d.candidates || [], i, h = '';
+    for (i = 0; i < cands.length; i++) h += '<span class="tag blue" style="margin:0 6px 6px 0">' + esc(cands[i]) + '</span>';
+    $('diCandidates').innerHTML = h || emptyHtml('没有候选 bean');
+    $('diCandCount').textContent = '候选 ' + cands.length + ' 个';
+    $('diCandPill').textContent = cands.length + ' 个同类型 bean';
+    var modes = d.modes || [], j, rows = '';
+    for (j = 0; j < modes.length; j++) {
+      var m = modes[j];
+      var bad = !!m.willBreak;
+      rows += '<tr' + (bad ? ' class="row-bad"' : '') + '>'
+        + '<td class="nowrap"><b>' + esc(m.mode) + '</b></td>'
+        + '<td class="nowrap"><span class="tag ' + (bad ? 'red' : 'green') + '">' + esc(m.injected) + '</span></td>'
+        + '<td class="wrap mono">' + esc(m.code) + '</td>'
+        + '<td class="wrap muted">' + esc(m.willBreak || '不会出问题') + '</td></tr>';
+    }
+    $('diModesTbody').innerHTML = rows || '<tr><td class="empty" colspan="4">无</td></tr>';
+    var order = d.resolutionOrder || [], k, orows = '';
+    for (k = 0; k < order.length; k++) {
+      orows += '<tr><td class="nowrap">' + esc(order[k].no) + '</td><td class="nowrap">' + esc(order[k].action) + '</td>'
+        + '<td class="wrap mono">' + esc(order[k].detail) + '</td><td class="wrap">' + esc(order[k].result) + '</td></tr>';
+    }
+    $('diOrderTbody').innerHTML = orows || '<tr><td class="empty" colspan="4">无</td></tr>';
+    var e = d.noUniqueError || {};
+    $('diErrPill').textContent = e.thrown ? '真实抛出' : '未抛出';
+    $('diErrKv').innerHTML = kv('触发方式', e.trigger) + kv('实际抛出', String(e.thrown)) + kv('异常类型', e.exception);
+    $('diErrMsg').textContent = (e.message || '（没有捕获到异常信息）') + (e.tip ? '\n\n' + e.tip : '');
+    var ms = d.mapIsStrategy || {};
+    $('diMapStrategy').innerHTML = '<div class="summary" style="margin-top:0"><b>' + esc(ms.title || '') + '</b></div>'
+      + '<div class="split" style="margin-top:10px">'
+      + '<div><p class="form-tip" style="margin:0 0 5px">不用 Map 时（if-else 地狱）</p><pre class="code bad">' + esc(ms.ifElse || '') + '</pre></div>'
+      + '<div><p class="form-tip" style="margin:0 0 5px">用 Map&lt;String, T&gt; 时</p><pre class="code good">' + esc(ms.mapWay || '') + '</pre></div>'
+      + '</div>'
+      + '<div class="note" style="margin-top:10px"><p class="form-tip" style="margin:0">' + esc(ms.caveat || '') + '</p></div>'
+      + '<div style="margin-top:8px">' + (function () {
+        var keys = ms.keys || [], q, kh = '';
+        for (q = 0; q < keys.length; q++) kh += '<span class="tag violet" style="margin:0 6px 6px 0">' + esc(keys[q]) + '</span>';
+        return kh;
+      })() + '</div>';
+    var cf = d.constructorVsField || [], c, crows = '';
+    for (c = 0; c < cf.length; c++) {
+      crows += '<tr><td class="nowrap"><b>' + esc(cf[c].dimension) + '</b></td><td class="wrap">' + esc(cf[c].constructor) + '</td>'
+        + '<td class="wrap">' + esc(cf[c].field) + '</td></tr>';
+    }
+    $('diCtorTbody').innerHTML = crows || '<tr><td class="empty" colspan="3">无</td></tr>';
+  }
+  // ---------- 8. 实验 3：自动装配 ----------
+  function loadAutoConfig() {
+    return getJson(URL_AUTOCONFIG).then(function (d) {
+      state.loaded.autoconfig = true;
+      renderAutoConfig(d);
+    }).catch(function (err) { toastErr(err, '自动装配'); });
+  }
+  function renderAutoConfig(d) {
+    var e = d.effective || {};
+    $('acEffPill').textContent = 'mode = ' + (e.mode || '?');
+    $('acCount').textContent = fmtInt(d.autoConfigCount) + ' 条自动配置';
+    $('acEffective').innerHTML =
+      kv('实现类', e.impl) + kv('mode()', e.mode) + kv('origin()', e.origin) + kv('greet 样例', e.greetSample) +
+      kv('配置键', e.propertyKey) + kv('配置值', e.propertyValue) + kv('bean 数量', d.greetingBeanCount) + kv('一致', String(e.consistent));
+    $('acSwitchTip').innerHTML = '<div class="summary">' + esc(d.switchHint || '') + '</div>';
+    var conds = d.conditions || [], i, rows = '';
+    for (i = 0; i < conds.length; i++) {
+      rows += '<tr><td class="nowrap mono">' + esc(conds[i].name) + '</td><td class="wrap">' + esc(conds[i].when) + '</td>'
+        + '<td class="wrap muted">' + esc(conds[i].why) + '</td></tr>';
+    }
+    $('acCondTbody').innerHTML = rows || '<tr><td class="empty" colspan="3">无</td></tr>';
+    var entries = d.autoConfigEntries || [], j, eh = '';
+    $('acEntryPill').textContent = entries.length + ' 条';
+    var self = d.selfConfig || '';
+    for (j = 0; j < entries.length; j++) {
+      var mine = (entries[j] === self);
+      eh += '<div class="ac-i' + (mine ? ' mine' : '') + '"><span class="mk">' + (mine ? '▶' : '·') + '</span>' + esc(entries[j]) + '</div>';
+    }
+    $('acEntries').innerHTML = eh || emptyHtml('没有读到任何 spring.factories 条目');
+    var beans = d.greetingBeans || [], b, bh = '';
+    for (b = 0; b < beans.length; b++) bh += '<span class="tag blue" style="margin:0 6px 6px 0">' + esc(beans[b]) + '</span>';
+    $('acSelf').innerHTML = kv('本模块注册的自动配置类', self)
+      + kv('是否出现在条目里', String(d.selfRegistered))
+      + kv('bean 定义总数', d.beanDefinitionCount)
+      + kv('GreetingService bean', beans.join(', ') || '（无）')
+      + '<div style="grid-column:1/-1;padding:7px 9px;background:#fafbfc;border:1px solid var(--line-soft);border-radius:5px">' + bh + '</div>';
+    var steps = d.enableAutoConfigSteps || [], s, srows = '';
+    for (s = 0; s < steps.length; s++) {
+      srows += '<tr><td class="nowrap">' + esc(steps[s].no) + '</td><td class="nowrap"><b>' + esc(steps[s].action) + '</b></td>'
+        + '<td class="wrap">' + esc(steps[s].detail) + '</td></tr>';
+    }
+    $('acStepsTbody').innerHTML = srows || '<tr><td class="empty" colspan="3">无</td></tr>';
+    var soul = d.missingBeanIsSoul || {};
+    $('acSoul').innerHTML = '<div class="summary" style="margin-top:0"><b>' + esc(soul.title || '') + '</b>'
+      + (soul.mechanism ? '<div style="margin-top:5px">' + esc(soul.mechanism) + '</div>' : '') + '</div>'
+      + '<div class="split" style="margin-top:10px">'
+      + '<div class="conclusion" style="margin-top:0"><b>没有它会怎样：</b>' + esc(soul.withoutIt || '') + '</div>'
+      + '<div class="notes" style="grid-template-columns:1fr">'
+      + '<div class="nt"><b>为什么能"面向未来"</b>' + esc(soul.futureProof || '') + '</div>'
+      + '<div class="nt"><b>坑</b>' + esc(soul.pitfall || '') + '</div>'
+      + '</div></div>';
+  }
+  // ---------- 9. 实验 4：设计模式 ----------
+  function loadPatterns() {
+    return getJson(URL_PATTERNS).then(function (d) {
+      state.loaded.patterns = true;
+      state.patterns = d.patterns || [];
+      renderPatterns(d);
+    }).catch(function (err) { toastErr(err, '设计模式'); });
+  }
+  function renderPatterns(d) {
+    $('patCount').textContent = fmtInt(d.total) + ' 个模式';
+    var ps = d.patterns || [], i, h = '';
+    for (i = 0; i < ps.length; i++) {
+      h += '<div class="pat-card" data-key="' + esc(ps[i].key) + '" id="pat-' + esc(ps[i].key) + '">'
+        + '<div class="pc-top"><span class="pc-name">' + esc(ps[i].pattern) + '</span>'
+        + '<span class="tag violet">' + esc(ps[i].category) + '</span></div>'
+        + '<div class="pc-where">' + esc(ps[i].where) + '</div>'
+        + '<div class="pc-foot">点击查看「不用它会怎样」 →</div></div>';
+    }
+    $('patGrid').innerHTML = h || emptyHtml('没有模式数据');
+    var cards = $('patGrid').querySelectorAll('.pat-card'), c;
+    for (c = 0; c < cards.length; c++) {
+      cards[c].addEventListener('click', function () { openPattern(this.getAttribute('data-key')); });
+    }
+    $('patPrinciple').innerHTML = notes(d.principle || []);
+  }
+  function openPattern(key) {
+    if (!key) return;
+    state.activePattern = key;
+    var cards = $('patGrid').querySelectorAll('.pat-card'), i;
+    for (i = 0; i < cards.length; i++) {
+      cards[i].className = cards[i].getAttribute('data-key') === key ? 'pat-card on' : 'pat-card';
+    }
+    $('patDetailCard').style.display = '';
+    $('patDetailPill').textContent = key;
+    $('patDetail').innerHTML = emptyHtml('加载中…');
+    getJson(URL_PATTERNS + '?detail=' + encodeURIComponent(key)).then(function (p) {
+      $('patDetailPill').textContent = p.pattern || key;
+      $('patDetail').innerHTML = '<div class="dl">'
+        + '<div class="dk">模式</div><div class="dv"><b>' + esc(p.pattern) + '</b> <span class="tag violet">' + esc(p.category) + '</span></div>'
+        + '<div class="dk">在哪</div><div class="dv mono">' + esc(p.where) + '</div>'
+        + '<div class="dk">为什么</div><div class="dv">' + esc(p.why) + '</div>'
+        + '<div class="dk">不用它</div><div class="dv">' + esc(p.without) + '</div>'
+        + '</div>'
+        + '<p class="form-tip" style="margin:10px 0 5px">关键代码</p>'
+        + '<pre class="code">' + esc(p.code) + '</pre>'
+        + '<p class="form-tip" style="margin:10px 0 5px">UML 文字版</p>'
+        + '<pre class="code">' + esc(p.uml) + '</pre>';
+      $('patDetailCard').scrollIntoView({ block: 'nearest' });
+    }).catch(function (err) { toastErr(err, '模式详情'); });
+  }
+  // ---------- 10. 实验 5：AOP ----------
+  function runAop() {
+    var btn = $('btnAopRun');
+    setBusy(btn, true, '运行中…');
+    $('aopBusy').className = 'busy-bar';
+    $('aopTime').textContent = '运行中…';
+    return postJson(URL_AOP).then(function (d) {
+      $('aopBusy').className = 'busy-bar hidden';
+      $('aopTime').textContent = '运行于 ' + fmtClock(new Date());
+      renderAop(d);
+      toast('切面记录了 ' + d.interceptedCount + ' 次调用', 'ok');
+    }).catch(function (err) {
+      $('aopBusy').className = 'busy-bar hidden';
+      $('aopTime').textContent = '运行失败';
+      toastErr(err, 'AOP');
+    }).then(function () { setBusy(btn, false); });
+  }
+  function renderAop(d) {
+    $('aopResultCard').style.display = '';
+    $('aopHitCard').style.display = '';
+    $('aopMissCard').style.display = '';
+    $('aopExpCard').style.display = '';
+    $('aopMechCard').style.display = '';
+    $('aopFixCard').style.display = '';
+    var typeKey = d.proxyTypeKey || 'none';
+    var typeCls = typeKey === 'cglib' ? 'violet' : (typeKey === 'jdk' ? 'blue' : 'warn');
+    $('aopTypePill').textContent = d.proxyType || '—';
+    $('aopTypePill').className = 'pill ' + (typeKey === 'none' ? 'err' : 'blue');
+    $('aopKv').innerHTML =
+      kv('运行期代理类', d.proxyClass) + kv('真实类型', d.realClass) +
+      kv('是否被代理', String(d.isProxy)) + kv('是 CGLIB', String(d.isCglib) + ' / 是 JDK：' + String(d.isJdk)) +
+      kv('目标类（被包装的）', d.targetClass) + kv('容器里取到的与注入的是同一对象', String(d.sameInstanceFromContext));
+    $('aopExplain').innerHTML = '<b>代理类型：<span class="tag ' + typeCls + '">' + esc(d.proxyType) + '</span></b><br>' + esc(d.proxyTypeExplain || '');
+    var hits = d.intercepted || [], i, rows = '';
+    for (i = 0; i < hits.length; i++) {
+      rows += '<tr><td class="nowrap mono"><b>' + esc(hits[i].method) + '</b></td><td class="nowrap">' + esc(hits[i].label) + '</td>'
+        + '<td class="nowrap">' + esc(fmtMs(hits[i].costMs)) + '</td>'
+        + '<td class="nowrap"><span class="pill ' + (hits[i].success ? 'ok' : 'err') + '">' + (hits[i].success ? '成功' : '异常') + '</span></td>'
+        + '<td class="nowrap muted">' + esc(hits[i].slowThresholdMs > 0 ? hits[i].slowThresholdMs + ' ms' : '未设置') + '</td></tr>';
+    }
+    $('aopHitTbody').innerHTML = rows || '<tr><td class="empty" colspan="5">一次都没拦截到——说明切点没匹配上</td></tr>';
+    $('aopHitPill').textContent = d.interceptedCount + ' 次';
+    var log = d.callLog || [];
+    $('aopCallLog').textContent = log.length ? ('调用链：' + log.join('  →  ')) : '';
+    var miss = d.notIntercepted || [], j, mrows = '';
+    for (j = 0; j < miss.length; j++) {
+      mrows += '<tr><td class="nowrap mono"><b>' + esc(miss[j].method) + '</b></td><td class="wrap">' + esc(miss[j].why) + '</td>'
+        + '<td class="wrap muted">' + esc(miss[j].fix) + '</td></tr>';
+    }
+    $('aopMissTbody').innerHTML = mrows || '<tr><td class="empty" colspan="3">无</td></tr>';
+    var exp = d.expectation || [], k, erows = '';
+    for (k = 0; k < exp.length; k++) {
+      // 用 expect（命中 / 不命中）判色，不要猜 kind 的文案；kind 只是分类说明
+      var isOk = String(exp[k].expect || '').indexOf('不') < 0;
+      erows += '<tr' + (isOk ? '' : ' class="row-bad"') + '><td class="nowrap mono">' + esc(exp[k].target) + '</td>'
+        + '<td class="nowrap muted">' + esc(exp[k].kind) + '</td>'
+        + '<td class="nowrap"><span class="tag ' + (isOk ? 'green' : 'red') + '">' + esc(exp[k].expect) + '</span></td>'
+        + '<td class="wrap muted">' + esc(exp[k].reason) + '</td></tr>';
+    }
+    $('aopExpTbody').innerHTML = erows || '<tr><td class="empty" colspan="4">无</td></tr>';
+    var mech = d.proxyMechanism || {};
+    var msteps = mech.steps || [], q, sh = '';
+    for (q = 0; q < msteps.length; q++) {
+      sh += '<div class="tl-item ' + (q === 0 || q === msteps.length - 1 ? 'spring' : 'code') + '" style="padding-bottom:8px">'
+        + '<div class="tl-rail"><span class="tl-no">' + (q + 1) + '</span></div>'
+        + '<div class="tl-body"><div class="tl-note">' + esc(msteps[q]) + '</div></div></div>';
+    }
+    $('aopMech').innerHTML = (mech.title ? '<div class="summary" style="margin-top:0"><b>' + esc(mech.title) + '</b></div>' : '')
+      + '<div class="tl" style="margin-top:10px">' + sh + '</div>'
+      + (mech.keyPoint ? '<div class="conclusion">' + esc(mech.keyPoint) + '</div>' : '');
+    var fixes = d.selfInvocationFixes || [], f, frows = '';
+    for (f = 0; f < fixes.length; f++) {
+      frows += '<tr><td class="nowrap"><b>' + esc(fixes[f].name) + '</b></td><td class="wrap mono">' + esc(fixes[f].how) + '</td>'
+        + '<td class="wrap">' + esc(fixes[f].pros) + '</td><td class="wrap muted">' + esc(fixes[f].cons) + '</td></tr>';
+    }
+    $('aopFixTbody').innerHTML = frows || '<tr><td class="empty" colspan="4">无</td></tr>';
+  }
+  // ---------- 11. 实验 6：事务失效 ----------
+  function loadTx() {
+    return getJson(URL_TX).then(function (d) {
+      state.loaded.tx = true;
+      renderTx(d);
+    }).catch(function (err) { toastErr(err, '事务失效'); });
+  }
+  function renderTx(d) {
+    $('txSummary').textContent = d.total + ' 个场景 / ' + d.failedCount + ' 个失效';
+    $('txTotal').innerHTML = esc(fmtInt(d.total)) + '<span class="u">个</span>';
+    $('txFailed').innerHTML = esc(fmtInt(d.failedCount)) + '<span class="u">个</span>';
+    $('txInit').textContent = fmtInt(d.initialBalance);
+    var led = d.ledger || {}, name, parts = [];
+    for (name in led) { if (Object.prototype.hasOwnProperty.call(led, name)) parts.push(name + '=' + led[name]); }
+    $('txLedger').textContent = parts.join('  ') || '—';
+    var scenes = d.scenes || [], i, h = '';
+    for (i = 0; i < scenes.length; i++) {
+      var s = scenes[i], ev = s.evidence || {}, good = (s.badge === 'ok');
+      h += '<div class="tx-card">'
+        + '<div class="tx-head"><span class="tx-no">' + esc(i + 1) + '</span><b>' + esc(s.name) + '</b>'
+        + '<span class="pill ' + (good ? 'ok' : 'err') + '">' + esc(s.result || '') + '</span>'
+        + '<span class="spacer"></span><span class="muted mono">' + esc(s.id) + '</span></div>'
+        + '<div class="tx-body">'
+        + '<div class="tx-vs">'
+        + '<div class="tx-side bad"><div class="tx-side-h"><span class="ii">✕</span>错误写法（会失效）</div>'
+        + '<pre class="code bad">' + esc(s.wrongWay || '') + '</pre></div>'
+        + '<div class="tx-badge-wrap"><span class="tx-badge ' + (good ? 'ok' : 'bad') + '">' + (good ? '回滚了' : '没回滚') + '</span>'
+        + '<span class="tx-arrow">⟶</span></div>'
+        + '<div class="tx-side good"><div class="tx-side-h"><span class="ii">✔</span>正确写法</div>'
+        + '<pre class="code good">' + esc(s.rightWay || '（正确写法见下方「怎么改」）') + '</pre></div>'
+        + '</div>'
+        + '<div class="tx-meta">'
+        + '<div class="mi"><div class="k">账户</div><div class="v">' + esc(ev.account || '—') + '</div></div>'
+        + '<div class="mi"><div class="k">余额 before → after</div><div class="v">' + esc(ev.before) + ' → ' + esc(ev.after) + '</div></div>'
+        + '<div class="mi"><div class="k">判定</div><div class="v">' + esc(ev.verdict || s.outcome || '—') + '</div></div>'
+        + '</div>'
+        + (ev.detail ? '<div class="tx-note"><b>证据：</b>' + esc(ev.detail) + '</div>' : '')
+        + (s.mechanism ? '<div class="tx-note mech"><b>为什么失效：</b>' + esc(s.mechanism) + '</div>' : '')
+        + (s.fix ? '<div class="tx-note fix"><b>怎么改：</b>' + esc(s.fix) + '</div>' : '')
+        + '</div></div>';
+    }
+    $('txScenes').innerHTML = h || emptyHtml('没有场景数据');
+    var ess = d.essence || [], k, eh = '';
+    for (k = 0; k < ess.length; k++) {
+      eh += '<div class="nt"><b>' + esc(ess[k].title) + '</b>' + esc(ess[k].text)
+        + (ess[k].implication ? '<span class="muted">（' + esc(ess[k].implication) + '）</span>' : '') + '</div>';
+    }
+    $('txEssence').innerHTML = eh || emptyHtml('无');
+    var prop = d.propagation || [], p, prows = '';
+    for (p = 0; p < prop.length; p++) {
+      prows += '<tr><td class="nowrap mono"><b>' + esc(prop[p].name) + '</b></td><td class="nowrap">' + esc(prop[p].alias) + '</td>'
+        + '<td class="wrap">' + esc(prop[p].behavior) + '</td><td class="wrap muted">' + esc(prop[p].whenToUse) + '</td></tr>';
+    }
+    $('txPropTbody').innerHTML = prows || '<tr><td class="empty" colspan="4">无</td></tr>';
+    var ck = d.checklist || [], c, ch = '';
+    for (c = 0; c < ck.length; c++) ch += '<li>' + esc(ck[c]) + '</li>';
+    $('txChecklist').innerHTML = ch || '<li class="muted">无</li>';
+  }
+  // ---------- 12. 重置 ----------
+  function resetAll() {
+    var btn = $('btnOvReset');
+    setBusy(btn, true, '重置中…');
+    postJson(URL_RESET, {}).then(function (d) {
+      state.loaded = {};
+      var cleared = d.cleared || [];
+      toast('已重置：' + cleared.join('、') + '（生命周期步数 ' + d.lifecycleSteps + '）', 'ok');
+      refreshState(false);
+    }).catch(function (err) { toastErr(err, '重置'); }).then(function () { setBusy(btn, false); });
+  }
+  // ---------- 13. 事件绑定 ----------
+  function bindEvents() {
+    var navs = document.querySelectorAll('.sidenav .nav-item'), i;
+    for (i = 0; i < navs.length; i++) {
+      navs[i].addEventListener('click', function () { goView(this.getAttribute('data-view')); });
+    }
+    var r = $('btnOvRefresh'); if (r) r.addEventListener('click', function () { refreshState(true); });
+    var rs = $('btnOvReset'); if (rs) rs.addEventListener('click', resetAll);
+    var lc = $('btnLcRefresh'); if (lc) lc.addEventListener('click', function () {
+      loadLifecycle().then(function () { toast('已重新读取时间轴', 'ok'); });
+    });
+    var di = $('btnDiRefresh'); if (di) di.addEventListener('click', function () {
+      loadDi().then(function () { toast('已重新读取注入结果', 'ok'); });
+    });
+    var ac = $('btnAcRefresh'); if (ac) ac.addEventListener('click', function () {
+      loadAutoConfig().then(function () { toast('已重新读取自动配置', 'ok'); });
+    });
+    var pt = $('btnPatRefresh'); if (pt) pt.addEventListener('click', function () {
+      loadPatterns().then(function () { toast('已重新读取模式表', 'ok'); });
+    });
+    var pc = $('btnPatClose'); if (pc) pc.addEventListener('click', function () {
+      state.activePattern = '';
+      $('patDetailCard').style.display = 'none';
+      var cards = $('patGrid').querySelectorAll('.pat-card'), k;
+      for (k = 0; k < cards.length; k++) cards[k].className = 'pat-card';
+    });
+    var ar = $('btnAopRun'); if (ar) ar.addEventListener('click', function () { runAop(); });
+    var tx = $('btnTxRefresh'); if (tx) tx.addEventListener('click', function () {
+      $('txScenes').innerHTML = '<div class="card"><div class="body">' + emptyHtml('重跑中…') + '</div></div>';
+      loadTx().then(function () { toast('六个场景已重跑', 'ok'); });
+    });
+  }
+  // ---------- 14. 启动 ----------
+  function boot() {
+    bindEvents();
+    setOnline(false);
+    refreshState(false).then(function (ok) {
+      if (ok) toast('已连接 lab-spring（8188）', 'ok');
+    });
+    schedulePoll();
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', boot);
+  else boot();
+})();
+</script>
+</body>
+</html>

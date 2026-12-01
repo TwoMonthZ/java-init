@@ -1,0 +1,60 @@
+server:
+  port: 8082
+
+spring:
+  application:
+    name: app-masterdata
+  cloud:
+    nacos:
+      discovery:
+        server-addr: 127.0.0.1:8848
+        namespace: public
+  datasource:
+    # 主数据服务独占一个库：integrated_masterdata（database-per-service）
+    url: jdbc:mysql://127.0.0.1:3306/integrated_masterdata?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
+    username: integrated
+    password: Integrated@2026
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    hikari:
+      pool-name: masterdata-hikari
+      maximum-pool-size: 20
+      minimum-idle: 5
+      connection-timeout: 30000
+  # Redis：分布式缓存（L2）+ 本地缓存失效广播
+  redis:
+    host: 127.0.0.1
+    port: 6379
+    database: 0
+    timeout: 3000ms
+    lettuce:
+      pool:
+        max-active: 16
+        max-idle: 8
+        min-idle: 2
+  sql:
+    init:
+      # 启动时建表（全部 CREATE TABLE IF NOT EXISTS + 幂等种子），可重复执行
+      mode: always
+      schema-locations: classpath:db/schema-mysql.sql
+      encoding: UTF-8
+
+# 两级缓存：Caffeine(L1) + Redis(L2)
+integrated:
+  cache:
+    enabled: true
+    redis-enabled: true
+    key-prefix: "integrated:cache:"
+    evict-topic: "integrated:cache:evict"
+    local-max-size: 10000
+    default-ttl-seconds: 300
+    ttls:
+      # 机构索引（code -> name）用于员工/任职反查，变动少，缓存久一点
+      masterdata-org: 600
+      # 机构树/明细查询
+      masterdata-orgdetail: 300
+
+logging:
+  level:
+    com.example.cloud.app.masterdata: INFO
+  pattern:
+    console: "%d{HH:mm:ss.SSS} %-5level [%thread] %logger{36} - %msg%n"

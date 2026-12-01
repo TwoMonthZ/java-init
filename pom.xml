@@ -12,35 +12,63 @@
     </parent>
 
     <groupId>com.example.cloud</groupId>
-    <artifactId>integrated-cloud</artifactId>
+    <artifactId>microservice-lab</artifactId>
     <version>2.0.0</version>
     <packaging>pom</packaging>
-    <name>integrated-cloud</name>
-    <description>一轻通集成 + 主数据接收（微服务版）：Nacos 注册中心 + MySQL8 + Redis + Caffeine</description>
+    <name>microservice-lab</name>
+    <description>Java 微服务学习工程：platform 基础层 + app 业务样板 + lab 知识点实验台（Nacos / MySQL8 / Redis / Caffeine）</description>
 
     <!--
-      微服务拆分（原单体 integrated-code 1.0.0 → 6 个可独立部署单元 + 1 个公共库）
       ==========================================================================
-        integrated-common             公共库：统一响应、全局异常、两级缓存(Caffeine+Redis)、工具
-        integrated-gateway            网关(8088)：统一入口、路由、演示页静态资源
-        integrated-yqt-service        一轻通服务(8081)：待办/通知/预警推送、回调、账号映射
-        integrated-masterdata-service 主数据服务(8082)：单位/员工/任职接收落库
-        integrated-ai-service         智能助手服务(8083)：langchain4j 会话记忆 + 工具调用
-        integrated-auth-service       权限服务(8084)：登录、用户/单位/角色/权限（RBAC）
-        integrated-netty-service      Netty 学习服务(8085 + TCP 9098/9099)：手写 TCP 服务器教学
+      三层结构。一个原则：看目录就知道一个模块是什么定位。
+      ==========================================================================
 
-      对外访问入口仍是 http://localhost:8088（原单体端口），内部按业务域拆分，
-      路径与报文格式对上游完全保持不变。
+        platform/   基础层——被别的模块依赖，自己不承载业务
+          platform-common     公共库：统一响应、全局异常、两级缓存(Caffeine L1 + Redis L2)
+          platform-gateway    网关(8088)：唯一入口、9 条路由、承载所有静态页面
+
+        app/        业务层——真实业务域的完整样板（有库、有表、有对外契约）
+          app-yqt             一轻通集成(8081)：待办/通知/预警推送、回调、账号映射
+          app-masterdata      主数据接收(8082)：单位/员工/任职落 MySQL8
+
+        lab/        学习层——每个模块 = 一组知识点，跑起来能看见现象
+          lab-auth            RBAC：认证、功能权限、数据权限、Redis 会话
+          lab-ai              AI：langchain4j、Tool Calling、会话记忆、四层装饰器
+          lab-netty           Netty：EventLoop、ByteBuf、管线、粘包、两种线程模型
+          lab-redis           Redis 深水区：key 设计、Lua、Stream、延迟队列
+          lab-mq              消息队列：Stream 消费组、幂等消费、重试与死信
+          lab-distributed     分布式基本功：幂等、租约、最终一致、超时重试、注册发现
+          lab-web             HTTP/SSE：流式输出、长连接、超时与背压
+          lab-spring          Spring 深水区：Boot 原理、扩展点、设计模式
+          lab-ops             可观测：指标、链路、健康检查、部署脚本
+
+      端口分段（记两段就够）：
+        808x  平台与业务   8081 app-yqt | 8082 app-masterdata | 8088 platform-gateway
+        818x  学习实验台   8181 lab-auth  | 8182 lab-ai    | 8183 lab-netty
+                           8184 lab-redis | 8185 lab-mq    | 8186 lab-distributed
+                           8187 lab-web   | 8188 lab-spring| 8189 lab-ops
+        lab-netty 额外开两条裸 TCP：9198(offloaded) / 9199(blocking)，网关转发不了。
       ==========================================================================
     -->
     <modules>
-        <module>integrated-common</module>
-        <module>integrated-gateway</module>
-        <module>integrated-yqt-service</module>
-        <module>integrated-masterdata-service</module>
-        <module>integrated-ai-service</module>
-        <module>integrated-auth-service</module>
-        <module>integrated-netty-service</module>
+        <!-- platform -->
+        <module>platform/platform-common</module>
+        <module>platform/platform-gateway</module>
+
+        <!-- app -->
+        <module>app/app-yqt</module>
+        <module>app/app-masterdata</module>
+
+        <!-- lab -->
+        <module>lab/lab-auth</module>
+        <module>lab/lab-ai</module>
+        <module>lab/lab-netty</module>
+        <module>lab/lab-redis</module>
+        <module>lab/lab-mq</module>
+        <module>lab/lab-distributed</module>
+        <module>lab/lab-web</module>
+        <module>lab/lab-spring</module>
+        <module>lab/lab-ops</module>
     </modules>
 
     <properties>
@@ -56,6 +84,7 @@
 
         <fastjson.version>1.2.83</fastjson.version>
         <caffeine.version>2.9.3</caffeine.version>
+        <langchain4j.version>0.35.0</langchain4j.version>
     </properties>
 
     <dependencyManagement>
@@ -78,7 +107,7 @@
             <!-- 工程内部公共库 -->
             <dependency>
                 <groupId>com.example.cloud</groupId>
-                <artifactId>integrated-common</artifactId>
+                <artifactId>platform-common</artifactId>
                 <version>${project.version}</version>
             </dependency>
 

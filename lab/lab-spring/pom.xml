@@ -1,0 +1,62 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.example.cloud</groupId>
+        <artifactId>microservice-lab</artifactId>
+        <version>2.0.0</version>
+        <relativePath>../../pom.xml</relativePath>
+    </parent>
+
+    <artifactId>lab-spring</artifactId>
+    <packaging>jar</packaging>
+    <name>lab-spring</name>
+    <description>Spring 深水区实验台：Boot 原理、扩展点、设计模式</description>
+
+    <dependencies>
+        <!-- 公共库：统一响应 / 全局异常 / 两级缓存（Caffeine L1 + Redis L2） -->
+        <dependency>
+            <groupId>com.example.cloud</groupId>
+            <artifactId>platform-common</artifactId>
+        </dependency>
+
+        <!-- 注册到 Nacos：网关靠 lb://lab-spring 找到它 -->
+        <dependency>
+            <groupId>com.alibaba.cloud</groupId>
+            <artifactId>spring-cloud-starter-alibaba-nacos-discovery</artifactId>
+        </dependency>
+
+        <!--
+            显式声明 web / aop，而不是靠 platform-common 传递：
+            1) 本模块自己就要写 @RestController，直接依赖比"碰巧被传递进来"更可控——
+               哪天 platform-common 把 web 降成 optional 或换成 webflux，这里编译直接报错，
+               而不是在运行时才发现 404。
+            2) spring-boot-starter-aop 带 aspectjweaver，实验 5 要写真正的 @Aspect。
+               不加它就只能手写 Advisor/Advice，那是 Spring AOP 的底层 API，
+               离"业务里怎么写切面"太远，教学价值反而低。
+            两个依赖都在本地仓库里（2.7.18 / aspectjweaver 1.9.7），离线构建可用。
+        -->
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-web</artifactId>
+        </dependency>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-aop</artifactId>
+        </dependency>
+
+    </dependencies>
+
+    <build>
+        <finalName>lab-spring</finalName>
+        <plugins>
+            <plugin>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+            </plugin>
+        </plugins>
+    </build>
+</project>

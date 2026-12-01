@@ -1,0 +1,75 @@
+server:
+  port: 8182
+
+spring:
+  application:
+    name: lab-ai
+  cloud:
+    nacos:
+      discovery:
+        server-addr: 127.0.0.1:8848
+        namespace: public
+  redis:
+    host: 127.0.0.1
+    port: 6379
+    database: 0
+    timeout: 3000ms
+    lettuce:
+      pool:
+        max-active: 16
+        max-idle: 8
+        min-idle: 2
+
+integrated:
+  # 复用公共库的两级缓存（Caffeine + Redis）。本服务当前没有"查库"热点，
+  # 但保留它，后续加 RAG（向量库检索结果缓存）或工具有缓存需求时直接可用。
+  cache:
+    enabled: true
+    redis-enabled: true
+    key-prefix: "integrated:cache:"
+    evict-topic: "integrated:cache:evict"
+    local-max-size: 5000
+    default-ttl-seconds: 300
+
+  ai:
+    # provider: mock / local / cloud
+    #   mock  —— 进程内假模型，不联网、不要 Key，用于跑通链路与回归；默认值
+    #   local —— 本机 Ollama（需先 ollama serve 且已 pull 模型）
+    #   cloud —— 云端 OpenAI 兼容服务（Key 走环境变量 INTEGRATED_AI_CLOUD_API_KEY）
+    provider: mock
+
+    # 系统提示词：小参数模型（1.5B）很容易"不调工具直接编一个答案"，所以这里把
+    # "先查再答"写成硬性要求。换成 qwen-plus / DeepSeek 这类大模型后可以放宽。
+    system-prompt: "你是一轻控股投资系统的智能助手，使用简体中文简洁作答。凡是涉及具体单位、员工、任职记录的问题，你必须先调用工具查询（findOrg / findEmployee / summary），拿到工具结果后再回答；禁止凭印象编造单位名称、工号或人数。工具返回没有找到时，直接回答没有找到，不要猜测。注意：每一轮新的提问都必须重新调用工具，不要因为上一轮查过就跳过工具、也不要沿用上一轮的查询结果。"
+    memory-max-messages: 20
+    # 单次模型调用超时（秒）。本机 1.5B 首次推理要加载权重，实测冷启动可到 30 秒以上，
+    # 给到 180 秒与网关 per-route response-timeout 对齐；超过这个时长基本是模型挂了，重试也没用。
+    timeout-seconds: 180
+    # 设为 0：框架层重试会与外层的工具校正重试叠加，一次超时会被放大成 3 倍耗时。
+    # 真正需要"重试"的两类退化（写成文本、没调工具）由 ToolCallTextRecoveryModel / ToolCallNudgeModel 处理。
+    max-retries: 0
+
+    local:
+      # Ollama 的 OpenAI 兼容端点，注意 /v1 不能少
+      base-url: http://127.0.0.1:11434/v1
+      api-key: ollama
+      model-name: qwen2.5:1.5b
+      # 小参数模型（1.5B）用默认温度时，偶尔会把"工具调用"当成普通文本吐出来
+      # （回答变成 {"name":"findOrg","arguments":{...}} 这样一段 JSON 字符串，工具根本没被执行）。
+      # temperature=0 走贪心解码，行为稳定得多，也便于回归对比。
+      # 换成 qwen-plus / DeepSeek 这类大模型后可以调回 0.3。
+      temperature: 0.0
+
+    cloud:
+      # 改成 DashScope / DeepSeek / OpenAI 的兼容地址即可
+      base-url: https://dashscope.aliyuncs.com/compatible-mode/v1
+      api-key: ${INTEGRATED_AI_CLOUD_API_KEY:}
+      model-name: qwen-plus
+      temperature: 0.3
+
+logging:
+  level:
+    com.example.cloud.lab.ai: INFO
+    dev.langchain4j: WARN
+  pattern:
+    console: "%d{HH:mm:ss.SSS} %-5level [%thread] %logger{36} - %msg%n"

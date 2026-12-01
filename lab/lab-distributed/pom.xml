@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>com.example.cloud</groupId>
+        <artifactId>microservice-lab</artifactId>
+        <version>2.0.0</version>
+        <relativePath>../../pom.xml</relativePath>
+    </parent>
+
+    <artifactId>lab-distributed</artifactId>
+    <packaging>jar</packaging>
+    <name>lab-distributed</name>
+    <description>分布式基本功实验台：幂等、租约、最终一致、超时重试、注册发现</description>
+
+    <dependencies>
+        <!-- 公共库：统一响应 / 全局异常 / 两级缓存（Caffeine L1 + Redis L2） -->
+        <dependency>
+            <groupId>com.example.cloud</groupId>
+            <artifactId>platform-common</artifactId>
+        </dependency>
+
+        <!-- 注册到 Nacos：网关靠 lb://lab-distributed 找到它 -->
+        <dependency>
+            <groupId>com.alibaba.cloud</groupId>
+            <artifactId>spring-cloud-starter-alibaba-nacos-discovery</artifactId>
+        </dependency>
+
+        <!--
+            为什么显式引 loadbalancer 而不用网关那套：实验 5 的 pick() 要注入 LoadBalancerClient，
+            做一次"真实的客户端负载均衡选择"。nacos-discovery 的 starter 把 spring-cloud-loadbalancer
+            声明成 optional，不会传递进来，少了它启动时就报 NoSuchBeanDefinitionException。
+            版本由父 pom 的 spring-cloud-dependencies BOM 管理，不写死。
+        -->
+        <dependency>
+            <groupId>org.springframework.cloud</groupId>
+            <artifactId>spring-cloud-starter-loadbalancer</artifactId>
+        </dependency>
+
+    </dependencies>
+
+    <build>
+        <finalName>lab-distributed</finalName>
+        <plugins>
+            <plugin>
+                <groupId>org.springframework.boot</groupId>
+                <artifactId>spring-boot-maven-plugin</artifactId>
+            </plugin>
+        </plugins>
+    </build>
+</project>

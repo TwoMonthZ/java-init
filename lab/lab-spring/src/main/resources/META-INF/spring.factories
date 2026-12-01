@@ -1,0 +1,18 @@
+# Spring Boot 自动配置的"注册表"（2.7 及以前的标准位置）。
+#
+# 为什么要有这个文件：@SpringBootApplication 里的 @EnableAutoConfiguration 并不是靠
+# 包扫描找到自动配置类的——它去 classpath 下把所有 jar 里的这个文件读出来，
+# 汇总所有 org.springframework.boot.autoconfigure.EnableAutoConfiguration 的键值，
+# 得到一份"候选自动配置类清单"，再逐个过 @Conditional* 筛，通过的才注册成 bean 定义。
+#
+# 所以本模块写这个文件，就等于把自己做成了一个"自定义 starter"：
+# 任何工程依赖了 lab-spring 的 jar，就会自动获得 MaybeAutoConfiguration 描述的能力。
+# （本工程里它自己既是 starter 又是消费者，用来演示"自动配置到底从哪来"。）
+#
+# 坑：Spring Boot 2.7 起官方推荐新位置
+#     META-INF/spring/org.springframework.boot.autoconfigure.AutoConfiguration.imports
+#     （一行一个全限定类名，没有 key）。2.7 两种都读，3.0 之后 spring.factories 的
+#     EnableAutoConfiguration 键被彻底移除。本项目 platform-common 用的仍是 spring.factories，
+#     这里保持一致，同时在 AutoConfigLab 里把两种方式的差别讲清楚。
+org.springframework.boot.autoconfigure.EnableAutoConfiguration=\
+com.example.cloud.lab.spring.config.MaybeAutoConfiguration

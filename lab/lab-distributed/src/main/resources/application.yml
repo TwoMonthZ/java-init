@@ -1,0 +1,58 @@
+# 分布式基本功实验台：幂等、租约、最终一致、超时重试、注册发现
+server:
+  port: 8186
+
+spring:
+  application:
+    name: lab-distributed
+  cloud:
+    nacos:
+      discovery:
+        server-addr: 127.0.0.1:8848
+        namespace: public
+        # 注册失败时不要连带把整个应用启动搞崩（默认 fail-fast=true 会）。
+        # 这就是「注册中心是可用性依赖，不是启动依赖」的落地：Nacos 挂了，
+        # 本机服务仍然要能起来、能响应 HTTP，只是暂时不出现在别人的实例列表里。
+        # 实验 5 的 services()/instances()/pick() 也都做了 try/catch 降级，同一个思路。
+        fail-fast: false
+  redis:
+    host: 127.0.0.1
+    port: 6379
+    database: 0
+    timeout: 3000ms
+    lettuce:
+      pool:
+        max-active: 16
+        max-idle: 8
+        min-idle: 2
+
+integrated:
+  # 分布式基本功实验台的调参入口（对应 config/DistProperties.java）
+  dist:
+    # 去重占位 key 的存活时间。必须大于"业务最坏重投间隔"：
+    # 短信/支付网关的重投窗口常见 5~24 小时，这里取 10 分钟只是为了实验时不用等；
+    # 真实业务把它调大后，代价是 Redis 里会多存一段时间的键。
+    dedup-ttl-seconds: 600
+    # 租约的默认有效期。故意设得比较短（3 秒），因为浏览器上跑实验时
+    # 你要在几秒内看到"没人续租 -> 租约自动过期 -> 别人抢到"，设 30 秒就观察不到了。
+    lease-ttl-ms: 3000
+    # 指数退避的基数，实际等待 = base * 2^n + random(0, base)
+    retry-base-ms: 20
+    # 重试策略 B/C 的最大尝试次数（含首次），只用于展示与熔断阈值参考
+    retry-max-attempts: 3
+    # 雪花算法的机器号。单机实验固定 1；真实环境靠配置中心/K8s StatefulSet 序号/发号服务下发，
+    # 两台机器配成相同值就一定会撞 ID，这是本实验要说明的"致命依赖"之一。
+    snowflake-worker-id: 1
+
+  # 两级缓存（platform-common 里的 CacheAutoConfiguration 读这段）
+  cache:
+    enabled: true
+    redis-enabled: true
+    key-prefix: "integrated:cache:"
+    evict-topic: "integrated:cache:evict"
+    local-max-size: 2000
+    default-ttl-seconds: 300
+
+logging:
+  level:
+    com.example.cloud.lab.distributed: INFO

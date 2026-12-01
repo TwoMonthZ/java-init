@@ -1,0 +1,78 @@
+# HTTP / SSE 实验台：流式输出、长连接、超时与背压
+server:
+  port: 8187
+  # 关键坑：Tomcat 有一个「连接空闲超时」，默认 60 秒。开着 SSE 的页面如果为了看
+  # 效果长时间不动手，中间没有任何数据流动，某些环境下会被容器/代理先掐掉。
+  # 把这里放宽到 300 秒，是为了和网关的 response-timeout 对齐：
+  # 外层（网关）等 300 秒，内层（本服务）也必须 >= 300 秒，
+  # 否则你会看到「服务已经把连接关了，网关还在等」，报错信息指向完全错误的地方。
+  tomcat:
+    connection-timeout: 300s
+  servlet:
+    encoding:
+      # 实验 6 要对照乱码，所以这里保持「显式声明 UTF-8 + 强制」的正确配置。
+      # 把 force 改成 false 再去打 /web/lab/form-charset，就能复现 ISO-8859-1 乱码。
+      charset: UTF-8
+      enabled: true
+      force: true
+
+spring:
+  application:
+    name: lab-web
+  cloud:
+    nacos:
+      discovery:
+        server-addr: 127.0.0.1:8848
+        namespace: public
+  redis:
+    host: 127.0.0.1
+    port: 6379
+    database: 0
+    timeout: 3000ms
+    lettuce:
+      pool:
+        max-active: 16
+        max-idle: 8
+        min-idle: 2
+
+# 两级缓存（platform-common 里的 CacheAutoConfiguration 读这段）
+integrated:
+  cache:
+    enabled: true
+    redis-enabled: true
+    key-prefix: "integrated:cache:"
+    evict-topic: "integrated:cache:evict"
+    local-max-size: 2000
+    default-ttl-seconds: 300
+
+  # ===== 本模块自己的实验参数（WebLabProperties 绑定这一段）=====
+  # 绑定前缀是 integrated.web，所以本模块并没有独占 integrated 命名空间，
+  # 和上面的 integrated.cache 是平级的两棵子树，互不影响。
+  web:
+    # SseEmitter 的显式超时。Spring 的 SseEmitter 默认走容器 asyncTimeout，
+    # Tomcat 下就是 spring.mvc.async.request-timeout 的 30 秒 —— 长任务必然被掐。
+    # 这里给 300 秒，和网关 response-timeout 一致。
+    sse-timeout-ms: 300000
+    # 长轮询单次挂起上限。10 秒是个常见折中：太短则客户端空转请求太多，
+    # 太长则连接被中间设备判为闲置（很多负载均衡默认 60 秒断空闲连接）。
+    poll-timeout-ms: 10000
+    # 每个"步骤"模拟的计算耗时。5 步 = 总共 5 秒，肉眼能看出推送节奏。
+    step-ms: 1000
+    # /web/lab/slow 的默认睡眠时间（毫秒）
+    slow-default-ms: 5000
+    # 超时实验里客户端 readTimeout 的默认值
+    client-read-timeout-ms: 3000
+    # 背压实验的生产间隔：每 10ms 产一条，比慢速客户端快得多，队列才会积压
+    backpressure-interval-ms: 10
+    # 参数上限，防止有人在页面上填 100000 把服务拖死
+    max-steps: 20
+    max-tasks: 200
+    max-keep-alive-requests: 50
+    # connectTimeout 探测目标：RFC 5737 TEST-NET-1，保证不可路由，
+    # 于是连接只能"迟迟等不到 SYN-ACK"，正好逼出 connectTimeout。
+    connect-probe-host: 192.0.2.1
+    connect-probe-port: 80
+
+logging:
+  level:
+    com.example.cloud.lab.web: INFO

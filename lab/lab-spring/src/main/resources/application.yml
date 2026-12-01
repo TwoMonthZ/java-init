@@ -1,0 +1,74 @@
+# Spring 深水区实验台：Boot 原理、扩展点、设计模式
+#
+# 说明：这个模块的所有实验都是"观察型"的——启动时由 Spring 自己把回调跑一遍，
+# 接口只是把记录下来的顺序/结果吐出来。所以这里的配置尽量小，
+# 只放"必须由外部决定、否则演示不出来"的那几个开关。
+server:
+  port: 8188
+
+spring:
+  application:
+    name: lab-spring
+  cloud:
+    nacos:
+      discovery:
+        # 单机调试时用 --spring.cloud.nacos.discovery.enabled=false 起，
+        # 不要把 nacos 没启动变成"这个模块起不来"的理由。
+        server-addr: 127.0.0.1:8848
+        namespace: public
+  redis:
+    host: 127.0.0.1
+    port: 6379
+    database: 0
+    timeout: 3000ms
+    lettuce:
+      pool:
+        max-active: 16
+        max-idle: 8
+        min-idle: 2
+  # 实验 5 要观察"到底用的是 CGLIB 还是 JDK 动态代理"。
+  # Spring Boot 2.x 默认就是 true（强制 CGLIB），这里显式写出来是为了让读者知道
+  # 这个值可以被改：改成 false 后，有接口的 Bean 会用 JDK 动态代理，
+  # getClass().getName() 里就不会再出现 $$EnhancerBySpringCGLIB 了。
+  # 注意它与 config/AopConfig 上的 @EnableAspectJAutoProxy(proxyTargetClass = true)
+  # 是同一个开关的两种写法，注解的优先级更高（代码里显式声明的赢）。
+  aop:
+    proxy-target-class: true
+
+# 两级缓存（platform-common 里的 CacheAutoConfiguration 读这段）
+integrated:
+  cache:
+    enabled: true
+    redis-enabled: true
+    key-prefix: "integrated:cache:"
+    evict-topic: "integrated:cache:evict"
+    local-max-size: 2000
+    default-ttl-seconds: 300
+
+  # ==================== 本模块自己的开关 ====================
+  # 注意：这一段被两个完全不同的机制读，正好可以对照着看
+  spring:
+    # 实验 3：自动装配。这两个 key 被 config/MaybeAutoConfiguration 上的
+    # @ConditionalOnProperty 读取。改成 custom 再重启，页面上的 GreetingService
+    # 实现就会从 DefaultGreeting 变成 CustomGreeting——这是"条件装配"最直观的演示。
+    # 为什么不搞"运行时切换"：@ConditionalOnProperty 是在解析 bean 定义时求值的，
+    # 一旦 context 刷完就固化了，运行时改配置只能靠 refresh 一个新 context，
+    # 那会把这个页面自己的可观测对象（LifecycleRecorder 等）一起搞乱。
+    greeting:
+      mode: default
+    # 实验 5：AOP。切面是否生效的总开关。关掉它，BusinessService 拿到的就是裸对象，
+    # proxyClass 会变成 BusinessService 本身，intercepted 列表会全空——
+    # 这是证明"耗时真的是切面加上去的、而不是方法自己 sleep 出来的"的关键对照。
+    aop:
+      enabled: true
+    # 实验 6：事务失效演示。内存账户的初始余额（不连数据库，纯原理）。
+    tx:
+      initial-balance: 1000
+      # 演示"事务方法内新开线程"时，子线程要睡的毫秒数。
+      # 给一个小值即可：我们只关心"子线程里的事务标记是不是独立的"，
+      # 不关心它跑多久；数值大了反而让接口变慢、页面点一下要等半天。
+      thread-delay-ms: 60
+
+logging:
+  level:
+    com.example.cloud.lab.spring: INFO

@@ -1,0 +1,49 @@
+# Redis 深水区实验台：key 设计、Lua 原子脚本、Stream、延迟队列
+server:
+  port: 8184
+
+spring:
+  application:
+    name: lab-redis
+  cloud:
+    nacos:
+      discovery:
+        server-addr: 127.0.0.1:8848
+        namespace: public
+  redis:
+    host: 127.0.0.1
+    port: 6379
+    database: 0
+    timeout: 3000ms
+    lettuce:
+      pool:
+        max-active: 16
+        max-idle: 8
+        min-idle: 2
+
+# 两级缓存（platform-common 里的 CacheAutoConfiguration 读这段）
+integrated:
+  cache:
+    enabled: true
+    redis-enabled: true
+    key-prefix: "integrated:cache:"
+    evict-topic: "integrated:cache:evict"
+    local-max-size: 2000
+    default-ttl-seconds: 300
+
+  # Redis 实验台的参数（RedisLabProperties 读这段）
+  redis-lab:
+    # Lua 实验的初始库存：设小一点（100）能让非原子版的超卖稳定复现
+    lua-initial-stock: 100
+    # 并发线程数：低于 4 时非原子版可能侥幸不超卖
+    lua-concurrency: 8
+    # Pipeline 实验一次写多少个 key
+    pipeline-count: 1000
+    # Pipeline 每批 flush 条数：0 表示不分批（不推荐，会撑爆缓冲）
+    pipeline-batch-size: 200
+    # 延迟队列扫描间隔，同时决定延迟精度上限
+    delay-poll-interval-ms: 500
+
+logging:
+  level:
+    com.example.cloud.lab.redis: INFO

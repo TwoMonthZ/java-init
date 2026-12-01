@@ -1,0 +1,55 @@
+# 运维与可观测实验台：自写指标、链路追踪、健康检查、部署脚本
+server:
+  port: 8189
+
+spring:
+  application:
+    name: lab-ops
+  cloud:
+    nacos:
+      discovery:
+        server-addr: 127.0.0.1:8848
+        namespace: public
+  redis:
+    host: 127.0.0.1
+    port: 6379
+    database: 0
+    timeout: 3000ms
+    lettuce:
+      pool:
+        max-active: 16
+        max-idle: 8
+        min-idle: 2
+
+# 两级缓存（platform-common 里的 CacheAutoConfiguration 读这段）
+integrated:
+  cache:
+    enabled: true
+    redis-enabled: true
+    key-prefix: "integrated:cache:"
+    evict-topic: "integrated:cache:evict"
+    local-max-size: 2000
+    default-ttl-seconds: 300
+
+  # 运维实验台的三个环形缓冲 + 部署目录（对应 config/OpsProperties）
+  # 为什么这三个大小要外置：它们直接决定本进程的内存占用。
+  # Timer 每个样本 8 字节，512 * 8 = 4KB，可以放心；span 与 log 各存 Map/JSON，
+  # 单条约 300~800 字节，500 条约 0.3MB。要排查长链路时把 span-ring-size 调到 5000（约 3MB）也安全。
+  ops:
+    service-name: lab-ops
+    metrics-ring-size: 512
+    span-ring-size: 500
+    log-ring-size: 500
+    # 留空 = 自动探测（IDE 跑在 lab/lab-ops，jar 跑在启动所在目录）。
+    # 部署到服务器时建议显式指定：--integrated.ops.deploy-dir=/opt/app/deploy
+    deploy-dir: ""
+
+logging:
+  level:
+    com.example.cloud.lab.ops: INFO
+  # 日志格式里带上 traceId：这样 grep 日志就能把一条链路串起来。
+  # 注意 MDC 里的 key 就是 tracing/TraceFilter 里放进去的 "traceId"，
+  # 本实验的 TraceFilter 用的是自己的 ThreadLocal，所以这里额外用 LogbackPattern 兜底打印。
+  # 真实项目接入 SkyWalking 时，这一行由 agent 自动注入，不用自己写。
+  pattern:
+    console: "%d{yyyy-MM-dd HH:mm:ss.SSS} %-5level [%thread] %logger{36} - %msg%n"

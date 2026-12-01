@@ -1,0 +1,127 @@
+server:
+  port: 8088
+
+spring:
+  application:
+    name: platform-gateway
+  cloud:
+    nacos:
+      discovery:
+        server-addr: 127.0.0.1:8848
+        namespace: public
+    gateway:
+      # 不做全局 StripPrefix：下游服务自己带着前缀，路径与单体时代完全一致
+      #
+      # 两段端口记法：
+      #   808x 平台与业务   8081 app-yqt | 8082 app-masterdata | 8088 platform-gateway
+      #   818x 学习实验台   8181 lab-auth | 8182 lab-ai | 8183 lab-netty | 8184 lab-redis
+      #                     8185 lab-mq  | 8186 lab-distributed | 8187 lab-web
+      #                     8188 lab-spring | 8189 lab-ops
+      routes:
+        # ==================== app：业务样板 ====================
+        # ---------- 一轻通服务 ----------
+        - id: yqt-demo-api
+          uri: lb://app-yqt
+          predicates:
+            - Path=/demo/api/**
+        - id: yqt-callback
+          uri: lb://app-yqt
+          predicates:
+            - Path=/yqt/**
+        - id: yqt-mock
+          uri: lb://app-yqt
+          predicates:
+            - Path=/mock/**
+        - id: yqt-portal
+          uri: lb://app-yqt
+          predicates:
+            - Path=/portal/**
+        # ---------- 主数据服务 ----------
+        - id: masterdata-receive
+          uri: lb://app-masterdata
+          predicates:
+            - Path=/rest/services/masterdata/**
+        - id: masterdata-debug
+          uri: lb://app-masterdata
+          predicates:
+            - Path=/api/masterdata/**
+
+        # ==================== lab：知识点实验台 ====================
+        # ---------- RBAC：认证 / 权限 ----------
+        # 前缀透传不裁剪：下游 @RequestMapping("/auth") 收到的就是 /auth/xxx，
+        # 这样同一个 Controller 既能被网关转发、也能被运维直连 8181 调试。
+        - id: lab-auth
+          uri: lb://lab-auth
+          predicates:
+            - Path=/auth/**
+        # ---------- AI：大模型调用是秒级负载 ----------
+        # 首次调用还要等模型把权重加载进内存（实测 qwen2.5:1.5b 冷启动 29 秒）。
+        # 全局 response-timeout 是 30 秒，正好卡在边界上会把 AI 请求打成 504，
+        # 所以这条路由单独放宽到 180 秒。per-route 超时只认 metadata，单位毫秒。
+        - id: lab-ai
+          uri: lb://lab-ai
+          predicates:
+            - Path=/ai/**
+          metadata:
+            connect-timeout: 5000
+            response-timeout: 180000
+        # ---------- Netty：还有一个裸 TCP 控制面 ----------
+        # 注意：这个服务额外开了两个 TCP 端口（9199 blocking / 9198 offloaded）。
+        # 那两个端口不能被网关转发 —— 网关是 HTTP 的，Netty 那两个是纯 TCP 文本协议，
+        # 要走 nc/telnet，或者用页面上的"探测"接口（由服务自己用 Netty 客户端去连）。
+        # 这里只转发 HTTP 控制面（8183）。/netty/lab/* 并发实验最坏要等 32×300ms，单独放宽。
+        - id: lab-netty
+          uri: lb://lab-netty
+          predicates:
+            - Path=/netty/**
+          metadata:
+            connect-timeout: 5000
+            response-timeout: 60000
+        # ---------- Redis 深水区 ----------
+        - id: lab-redis
+          uri: lb://lab-redis
+          predicates:
+            - Path=/redis/**
+        # ---------- 消息队列 ----------
+        # Stream 的 XREAD BLOCK 最长等 5 秒，比全局 30 秒短，不用单独放宽。
+        - id: lab-mq
+          uri: lb://lab-mq
+          predicates:
+            - Path=/mq/**
+        # ---------- 分布式基本功 ----------
+        - id: lab-distributed
+          uri: lb://lab-distributed
+          predicates:
+            - Path=/dist/**
+        # ---------- HTTP / SSE ----------
+        # SSE 是长连接，网关的 response-timeout 会把它掐断，这条必须单独放宽；
+        # 同时 httpclient 要允许流式回传（Spring Cloud Gateway 默认支持，只要不缓冲整包）。
+        - id: lab-web
+          uri: lb://lab-web
+          predicates:
+            - Path=/web/**
+          metadata:
+            connect-timeout: 5000
+            response-timeout: 300000
+        # ---------- Spring 深水区 ----------
+        - id: lab-spring
+          uri: lb://lab-spring
+          predicates:
+            - Path=/spring/**
+        # ---------- 运维与可观测 ----------
+        - id: lab-ops
+          uri: lb://lab-ops
+          predicates:
+            - Path=/ops/**
+      # 下游超时：一轻通要发外网 HTTP，放宽一些
+      httpclient:
+        connect-timeout: 5000
+        # SSE 长连接会被这个值掐断，所以给到 5 分钟；普通接口的快速失败靠各服务自己的超时配置
+        response-timeout: 300s
+
+logging:
+  level:
+    com.example.cloud.platform.gateway: INFO
+    org.springframework.cloud.gateway: INFO
+  pattern:
+    console: "%d{HH:mm:ss.SSS} %-5level [%thread] %logger{36} - %msg%n"
