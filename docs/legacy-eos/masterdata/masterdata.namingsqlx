@@ -1,0 +1,210 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- 主数据接收接口（内部单位 / 员工 / 任职） -->
+<sqlMap>
+
+	<!-- ========== 主键序列 ========== -->
+	<select id="selectNextOrgId" resultClass="commonj.sdo.DataObject">
+		SELECT SEQ_ORG_ORGANIZATION.NEXTVAL AS ORGID FROM DUAL
+	</select>
+
+	<select id="selectNextEmpId" resultClass="commonj.sdo.DataObject">
+		SELECT SEQ_ORG_EMPLOYEE.NEXTVAL AS EMPID FROM DUAL
+	</select>
+
+	<select id="selectNextRzId" resultClass="commonj.sdo.DataObject">
+		SELECT SEQ_ORG_EMP_TENURE.NEXTVAL AS RZID FROM DUAL
+	</select>
+
+	<!-- ========== 内部单位 ORG_ORGANIZATION ========== -->
+	<!-- 按代码查，查不到再按名称查（兼容主数据传名称的情况）；代码命中的优先 -->
+	<select id="queryOrgByCode" parameterClass="java.util.HashMap" resultClass="commonj.sdo.DataObject">
+		SELECT ORGID, ORGCODE, ORGNAME
+		FROM ORG_ORGANIZATION
+		WHERE ORGCODE = #code# OR ORGNAME = #code#
+		ORDER BY CASE WHEN ORGCODE = #code# THEN 0 ELSE 1 END
+	</select>
+
+	<!-- 只取 ORGID，供员工/任职反查任职单位 -->
+	<select id="queryOrgIdByCode" parameterClass="java.util.HashMap" resultClass="commonj.sdo.DataObject">
+		SELECT ORGID
+		FROM ORG_ORGANIZATION
+		WHERE ORGCODE = #code# OR ORGNAME = #code#
+		ORDER BY CASE WHEN ORGCODE = #code# THEN 0 ELSE 1 END
+	</select>
+
+	<insert id="insertOrg" parameterClass="java.util.HashMap">
+		INSERT INTO ORG_ORGANIZATION
+		(
+			ORGID, ORGCODE, ORGNAME, ORGJC, ORGSEQ, ORGLEVEL, ORGTYPE, ORGZTYPE,
+			ISVIRTUALORG, ISVIRTUALORGDESC, SUPER_ORG, PORGCODE, PARENTMGMTORG, UNIFIEDCODE,
+			PID_EQUITY, PID_CONSOLIDATE, PID_REPORT_ORG, ORGZDESC,
+			STATUS, STATUSDESC, RECORD_UUID, INVEST_PUSH_DATA_TIME,
+			ISLEAF, SUBCOUNT, TENANT_ID, CREATETIME, LASTUPDATE
+		)
+		VALUES
+		(
+			#orgId#, #code#, #orgName#, #orgShortName#, '.' || #orgId# || '.', #orgLevel#, #orgType#, #orgzType#,
+			#isVirtualOrg#, #isVirtualOrgDesc#, #orgOwned#, #parentMgmtOrg#, #parentMgmtOrg#, #unifiedCode#,
+			#pidEquity#, #pidConsolidate#, #pidReportOrg#, #orgzDesc#,
+			#dataStatus#, #dataStatusDesc#, #recordUuid#, #pushTime#,
+			'n', 0, #tenantId#, SYSDATE, SYSDATE
+		)
+	</insert>
+
+	<update id="updateOrg" parameterClass="java.util.HashMap">
+		UPDATE ORG_ORGANIZATION SET
+			ORGNAME = #orgName#,
+			ORGJC = #orgShortName#,
+			ORGLEVEL = #orgLevel#,
+			ORGTYPE = #orgType#,
+			ORGZTYPE = #orgzType#,
+			ISVIRTUALORG = #isVirtualOrg#,
+			ISVIRTUALORGDESC = #isVirtualOrgDesc#,
+			SUPER_ORG = #orgOwned#,
+			PORGCODE = #parentMgmtOrg#,
+			PARENTMGMTORG = #parentMgmtOrg#,
+			UNIFIEDCODE = #unifiedCode#,
+			PID_EQUITY = #pidEquity#,
+			PID_CONSOLIDATE = #pidConsolidate#,
+			PID_REPORT_ORG = #pidReportOrg#,
+			ORGZDESC = #orgzDesc#,
+			STATUS = #dataStatus#,
+			STATUSDESC = #dataStatusDesc#,
+			RECORD_UUID = #recordUuid#,
+			INVEST_PUSH_DATA_TIME = #pushTime#,
+			LASTUPDATE = SYSDATE
+		WHERE ORGCODE = #code#
+	</update>
+
+	<!-- 按人事上级代码回填 PARENTORGID，整批落库后统一执行。
+		 规则：PORGCODE 与某条机构的 ORGCODE 相等时，取那条机构的 ORGID 写入 PARENTORGID。
+		 注意两点：
+		 1) 不能写 PORGCODE != ''，达梦/Oracle 里 '' 即 NULL，条件恒不成立（历史 bug）；
+		 2) PORGCODE 等于自身 ORGCODE 时（主数据把顶级单位的上级填成自己）视为顶级，不写，避免自环。 -->
+	<update id="updateOrgParent" parameterClass="java.util.HashMap">
+		UPDATE ORG_ORGANIZATION SET PARENTORGID =
+			(SELECT MIN(P.ORGID) FROM ORG_ORGANIZATION P
+			  WHERE P.ORGCODE = ORG_ORGANIZATION.PORGCODE
+			    AND P.ORGID != ORG_ORGANIZATION.ORGID)
+		WHERE ORGCODE = #code#
+		  AND PORGCODE IS NOT NULL
+		  AND PORGCODE != ORGCODE
+		  AND EXISTS (SELECT 1 FROM ORG_ORGANIZATION P
+		               WHERE P.ORGCODE = ORG_ORGANIZATION.PORGCODE
+		                 AND P.ORGID != ORG_ORGANIZATION.ORGID)
+	</update>
+
+	<!-- 按 PARENTORGID 重建 ORGSEQ（平台格式 .ORGID.），整批回填上级后执行 -->
+	<update id="updateOrgSeq" parameterClass="java.util.HashMap">
+		UPDATE ORG_ORGANIZATION C SET ORGSEQ =
+			(SELECT P.ORGSEQ FROM ORG_ORGANIZATION P WHERE P.ORGID = C.PARENTORGID) || C.ORGID || '.'
+		WHERE C.ORGCODE = #code# AND C.PARENTORGID IS NOT NULL
+	</update>
+
+	<update id="updateOrgSeqRoot" parameterClass="java.util.HashMap">
+		UPDATE ORG_ORGANIZATION SET ORGSEQ = '.' || ORGID || '.'
+		WHERE ORGCODE = #code# AND PARENTORGID IS NULL
+	</update>
+
+	<!-- ========== 员工 ORG_EMPLOYEE ========== -->
+	<select id="queryEmpByCode" parameterClass="java.util.HashMap" resultClass="commonj.sdo.DataObject">
+		SELECT EMPID, EMPCODE FROM ORG_EMPLOYEE WHERE EMPCODE = #code#
+	</select>
+
+	<insert id="insertEmp" parameterClass="java.util.HashMap">
+		INSERT INTO ORG_EMPLOYEE
+		(
+			EMPID, EMPCODE, EMPNAME, REALNAME, GENDER, MOBILENO, OTEL, OEMAIL,
+			STATUSCODE, EMPSTATUS, USERID, LOGINNAME, DATACODE, DATASTATUS,
+			UNITCODE, UNITNAME, ORGID, ORGNAME, POSICODE, POSINAME,
+			RECORD_UUID, TENANT_ID, CREATETIME, LASTMODYTIME
+		)
+		VALUES
+		(
+			#empId#, #code#, #name#, #name#, #gender#, #mobilePhone#, #contactPhone#, #email#,
+			#statusCode#, #empStatus#, #userId#, #loginName#, #dataStatus#, #dataStatusDesc#,
+			#unitCode#, #unitName#, #orgId#, #orgName#, #posiCode#, #posiName#,
+			#recordUuid#, #tenantId#, SYSDATE, SYSDATE
+		)
+	</insert>
+
+	<!-- 单位相关四列用 COALESCE：本次报文解析不到单位时保留原值，避免把已有归属清空（ORG_EMPORG 也不动） -->
+	<update id="updateEmp" parameterClass="java.util.HashMap">
+		UPDATE ORG_EMPLOYEE SET
+			EMPNAME = #name#,
+			REALNAME = #name#,
+			GENDER = #gender#,
+			MOBILENO = #mobilePhone#,
+			OTEL = #contactPhone#,
+			OEMAIL = #email#,
+			STATUSCODE = #statusCode#,
+			EMPSTATUS = #empStatus#,
+			USERID = #userId#,
+			LOGINNAME = #loginName#,
+			DATACODE = #dataStatus#,
+			DATASTATUS = #dataStatusDesc#,
+			UNITCODE = COALESCE(#unitCode#, UNITCODE),
+			UNITNAME = COALESCE(#unitName#, UNITNAME),
+			ORGID = COALESCE(#orgId#, ORGID),
+			ORGNAME = COALESCE(#orgName#, ORGNAME),
+			POSICODE = #posiCode#,
+			POSINAME = #posiName#,
+			RECORD_UUID = #recordUuid#,
+			LASTMODYTIME = SYSDATE
+		WHERE EMPCODE = #code#
+	</update>
+
+	<!-- ========== 员工-机构关系 ORG_EMPORG（机构树展示员工用） ========== -->
+	<!-- 全量覆盖：先清该员工的机构关系，再按当前 ORGID 插一条主机构（ISMAIN='y'） -->
+	<delete id="deleteEmpOrgByEmpId" parameterClass="java.util.HashMap">
+		DELETE FROM ORG_EMPORG WHERE EMPID = #empId#
+	</delete>
+
+	<insert id="insertEmpOrg" parameterClass="java.util.HashMap">
+		INSERT INTO ORG_EMPORG (ORGID, EMPID, ISMAIN, TENANT_ID)
+		VALUES (#orgId#, #empId#, 'y', #tenantId#)
+	</insert>
+
+	<!-- ========== 任职 ORG_EMP_TENURE ========== -->
+	<!-- 全量覆盖：先按员工代码清空旧任职，再逐条插入最新职位 -->
+	<delete id="deleteTenureByEmpCode" parameterClass="java.util.HashMap">
+		DELETE FROM ORG_EMP_TENURE WHERE EMPCODE = #empCode#
+	</delete>
+
+	<select id="queryTenureByCode" parameterClass="java.util.HashMap" resultClass="commonj.sdo.DataObject">
+		SELECT RZID FROM ORG_EMP_TENURE WHERE EMPCODE = #empCode# AND RZCODE = #rzCode#
+	</select>
+
+	<insert id="insertTenure" parameterClass="java.util.HashMap">
+		INSERT INTO ORG_EMP_TENURE
+		(
+			RZID, EMPCODE, RZCODE, DATASTATUS, EMPLOYMENTTYPE,
+			ORGCODE, ORGNAME, DEPTCODE, POSICODE, POSINAME,
+			STARTDATE, ENDDATE, RECORD_UUID, TENANT_ID, CREATETIME, LASTUPDATE
+		)
+		VALUES
+		(
+			#rzId#, #empCode#, #rzCode#, #dataStatus#, #employmentType#,
+			#rzOrgCode#, #rzOrgName#, #deptCode#, #posiCode#, #posiName#,
+			TO_DATE(#startDate#, 'yyyy-MM-dd'), TO_DATE(#endDate#, 'yyyy-MM-dd'),
+			#recordUuid#, #tenantId#, SYSDATE, SYSDATE
+		)
+	</insert>
+
+	<update id="updateTenure" parameterClass="java.util.HashMap">
+		UPDATE ORG_EMP_TENURE SET
+			DATASTATUS = #dataStatus#,
+			EMPLOYMENTTYPE = #employmentType#,
+			ORGCODE = #rzOrgCode#,
+			ORGNAME = #rzOrgName#,
+			DEPTCODE = #deptCode#,
+			POSICODE = #posiCode#,
+			POSINAME = #posiName#,
+			STARTDATE = TO_DATE(#startDate#, 'yyyy-MM-dd'),
+			ENDDATE = TO_DATE(#endDate#, 'yyyy-MM-dd'),
+			RECORD_UUID = #recordUuid#,
+			LASTUPDATE = SYSDATE
+		WHERE EMPCODE = #empCode# AND RZCODE = #rzCode#
+	</update>
+
+</sqlMap>

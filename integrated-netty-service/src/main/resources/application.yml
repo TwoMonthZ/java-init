@@ -1,0 +1,59 @@
+server:
+  port: 8085
+
+spring:
+  application:
+    name: integrated-netty-service
+  cloud:
+    nacos:
+      discovery:
+        server-addr: 127.0.0.1:8848
+        namespace: public
+
+# ==========================================================================
+# Netty 学习服务的参数
+# ==========================================================================
+# 这里的每一个值都能在页面上变成可观察的现象，改一个数字就能看到行为变化。
+# 建议按下面的顺序动手试：
+#   1. 先把 worker-threads 改成 1，再压 blocking 并发 8 —— 串行变得更彻底
+#   2. 把 business-threads 改成 2，再压 offloaded 并发 8 —— 需要 4 轮
+#   3. 把 max-frame-length 改成 16，然后 ECHO 一长串字符 —— 看到 TooLongFrameException
+# ==========================================================================
+integrated:
+  netty:
+    # 阻塞式服务端口：业务代码跑在 EventLoop 线程上
+    blocking-port: 9099
+    # 线程池式服务端口：业务代码跑在独立线程池上
+    offloaded-port: 9098
+
+    # EventLoop 线程数。故意设 2 而不是 CPU 核数（本机 16 核）：
+    # 16 条 EventLoop 会让"排队"现象被稀释，看不出串行；
+    # 2 条既能演示"一条线程服务多条连接"，又足够简单。
+    worker-threads: 2
+
+    # 业务线程池大小，只对 offloaded 生效。配页面默认并发 8 刚好两轮。
+    # 实测比值是 2 倍不是 4 倍：offloaded 上限 4、blocking 上限 2（EventLoop 数），4 / 2 = 2。
+    business-threads: 4
+
+    # 单行最大字节数。超了抛 TooLongFrameException 并断开连接（防内存打爆）。
+    max-frame-length: 8192
+
+    # 读空闲多少秒断开。IdleStateHandler 用。
+    idle-seconds: 60
+
+    # 单个 SLOW 命令的上限，防止页面把线程占死。
+    max-slow-millis: 5000
+
+    # /netty/probe 不传 timeoutMs 时的默认超时。
+    probe-timeout-ms: 3000
+
+    # 延迟实验允许的最大并发，再大页面会卡住。
+    lab-max-concurrency: 32
+
+logging:
+  level:
+    com.example.cloud.netty: INFO
+    # 想看 Netty 内部细节时打开（会非常吵，默认关闭）
+    io.netty: INFO
+  pattern:
+    console: "%d{HH:mm:ss.SSS} %-5level [%thread] %logger{36} - %msg%n"

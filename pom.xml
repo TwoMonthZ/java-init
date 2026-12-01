@@ -1,0 +1,168 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<project xmlns="http://maven.apache.org/POM/4.0.0"
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 https://maven.apache.org/xsd/maven-4.0.0.xsd">
+    <modelVersion>4.0.0</modelVersion>
+
+    <parent>
+        <groupId>org.springframework.boot</groupId>
+        <artifactId>spring-boot-starter-parent</artifactId>
+        <version>2.7.18</version>
+        <relativePath/>
+    </parent>
+
+    <groupId>com.example.cloud</groupId>
+    <artifactId>integrated-cloud</artifactId>
+    <version>2.0.0</version>
+    <packaging>pom</packaging>
+    <name>integrated-cloud</name>
+    <description>一轻通集成 + 主数据接收（微服务版）：Nacos 注册中心 + MySQL8 + Redis + Caffeine</description>
+
+    <!--
+      微服务拆分（原单体 integrated-code 1.0.0 → 6 个可独立部署单元 + 1 个公共库）
+      ==========================================================================
+        integrated-common             公共库：统一响应、全局异常、两级缓存(Caffeine+Redis)、工具
+        integrated-gateway            网关(8088)：统一入口、路由、演示页静态资源
+        integrated-yqt-service        一轻通服务(8081)：待办/通知/预警推送、回调、账号映射
+        integrated-masterdata-service 主数据服务(8082)：单位/员工/任职接收落库
+        integrated-ai-service         智能助手服务(8083)：langchain4j 会话记忆 + 工具调用
+        integrated-auth-service       权限服务(8084)：登录、用户/单位/角色/权限（RBAC）
+        integrated-netty-service      Netty 学习服务(8085 + TCP 9098/9099)：手写 TCP 服务器教学
+
+      对外访问入口仍是 http://localhost:8088（原单体端口），内部按业务域拆分，
+      路径与报文格式对上游完全保持不变。
+      ==========================================================================
+    -->
+    <modules>
+        <module>integrated-common</module>
+        <module>integrated-gateway</module>
+        <module>integrated-yqt-service</module>
+        <module>integrated-masterdata-service</module>
+        <module>integrated-ai-service</module>
+        <module>integrated-auth-service</module>
+        <module>integrated-netty-service</module>
+    </modules>
+
+    <properties>
+        <java.version>1.8</java.version>
+        <maven.compiler.source>1.8</maven.compiler.source>
+        <maven.compiler.target>1.8</maven.compiler.target>
+        <project.build.sourceEncoding>UTF-8</project.build.sourceEncoding>
+        <project.reporting.outputEncoding>UTF-8</project.reporting.outputEncoding>
+
+        <spring-cloud.version>2021.0.5</spring-cloud.version>
+        <spring-cloud-alibaba.version>2021.0.5.0</spring-cloud-alibaba.version>
+        <mybatis-plus.version>3.5.3.2</mybatis-plus.version>
+
+        <fastjson.version>1.2.83</fastjson.version>
+        <caffeine.version>2.9.3</caffeine.version>
+    </properties>
+
+    <dependencyManagement>
+        <dependencies>
+            <dependency>
+                <groupId>org.springframework.cloud</groupId>
+                <artifactId>spring-cloud-dependencies</artifactId>
+                <version>${spring-cloud.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+            <dependency>
+                <groupId>com.alibaba.cloud</groupId>
+                <artifactId>spring-cloud-alibaba-dependencies</artifactId>
+                <version>${spring-cloud-alibaba.version}</version>
+                <type>pom</type>
+                <scope>import</scope>
+            </dependency>
+
+            <!-- 工程内部公共库 -->
+            <dependency>
+                <groupId>com.example.cloud</groupId>
+                <artifactId>integrated-common</artifactId>
+                <version>${project.version}</version>
+            </dependency>
+
+            <dependency>
+                <groupId>com.baomidou</groupId>
+                <artifactId>mybatis-plus-boot-starter</artifactId>
+                <version>${mybatis-plus.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.alibaba</groupId>
+                <artifactId>fastjson</artifactId>
+                <version>${fastjson.version}</version>
+            </dependency>
+            <dependency>
+                <groupId>com.github.ben-manes.caffeine</groupId>
+                <artifactId>caffeine</artifactId>
+                <version>${caffeine.version}</version>
+            </dependency>
+        </dependencies>
+    </dependencyManagement>
+
+    <dependencies>
+        <dependency>
+            <groupId>org.springframework.boot</groupId>
+            <artifactId>spring-boot-starter-test</artifactId>
+            <scope>test</scope>
+        </dependency>
+    </dependencies>
+
+    <build>
+        <pluginManagement>
+            <plugins>
+                <plugin>
+                    <groupId>org.springframework.boot</groupId>
+                    <artifactId>spring-boot-maven-plugin</artifactId>
+                </plugin>
+            </plugins>
+        </pluginManagement>
+        <plugins>
+            <!-- 本机离线仓库只完整缓存了 3.8.1 的依赖链，固定该版本 -->
+            <plugin>
+                <groupId>org.apache.maven.plugins</groupId>
+                <artifactId>maven-compiler-plugin</artifactId>
+                <version>3.8.1</version>
+                <configuration>
+                    <source>1.8</source>
+                    <target>1.8</target>
+                    <encoding>UTF-8</encoding>
+                </configuration>
+            </plugin>
+        </plugins>
+    </build>
+
+    <!--
+        本机 Maven 本地仓库（D:\env\apache-maven-3.6.3\repo）里的缓存来自 id=aliyun 的仓库；
+        离线构建时必须能对上这个 id，否则会报 "has not been downloaded from it before"。
+        重组 central / aliyun 均指向阿里云公共仓库：本机到 Maven 中央仓不通，阿里云可用。
+    -->
+    <repositories>
+        <repository>
+            <id>central</id>
+            <url>https://maven.aliyun.com/repository/public</url>
+            <releases><enabled>true</enabled></releases>
+            <snapshots><enabled>false</enabled></snapshots>
+        </repository>
+        <repository>
+            <id>aliyun</id>
+            <url>https://maven.aliyun.com/repository/public</url>
+            <releases><enabled>true</enabled></releases>
+            <snapshots><enabled>false</enabled></snapshots>
+        </repository>
+    </repositories>
+    <pluginRepositories>
+        <pluginRepository>
+            <id>central</id>
+            <url>https://maven.aliyun.com/repository/public</url>
+            <releases><enabled>true</enabled></releases>
+            <snapshots><enabled>false</enabled></snapshots>
+        </pluginRepository>
+        <pluginRepository>
+            <id>aliyun</id>
+            <url>https://maven.aliyun.com/repository/public</url>
+            <releases><enabled>true</enabled></releases>
+            <snapshots><enabled>false</enabled></snapshots>
+        </pluginRepository>
+    </pluginRepositories>
+</project>

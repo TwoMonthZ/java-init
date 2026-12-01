@@ -1,0 +1,122 @@
+server:
+  port: 8081
+
+# 演示台相关。public-base 是"用户浏览器能打开的地址"，也就是网关地址；
+# 推给一轻通的跳转链接必须用它，不能用本服务端口 8081（内网端口，用户点不开）。
+# 本服务自己的回调是 127.0.0.1:${server.port} 直连，不走网关，少一跳。
+demo:
+  public-base: http://localhost:8088
+
+spring:
+  application:
+    name: integrated-yqt-service
+  cloud:
+    nacos:
+      discovery:
+        server-addr: 127.0.0.1:8848
+        namespace: public
+  datasource:
+    url: jdbc:mysql://127.0.0.1:3306/integrated_yqt?useUnicode=true&characterEncoding=utf8&useSSL=false&serverTimezone=Asia/Shanghai&allowPublicKeyRetrieval=true
+    username: integrated
+    password: Integrated@2026
+    driver-class-name: com.mysql.cj.jdbc.Driver
+    hikari:
+      pool-name: yqt-hikari
+      maximum-pool-size: 20
+      minimum-idle: 5
+      connection-timeout: 30000
+  # Redis：分布式缓存（L2）+ 令牌共享
+  redis:
+    host: 127.0.0.1
+    port: 6379
+    database: 0
+    timeout: 3000ms
+    lettuce:
+      pool:
+        max-active: 16
+        max-idle: 8
+        min-idle: 2
+  sql:
+    init:
+      # 启动时用 schema.sql 建表（CREATE TABLE IF NOT EXISTS），幂等
+      mode: always
+      schema-locations: classpath:db/schema-mysql.sql
+      encoding: UTF-8
+
+# 两级缓存：Caffeine(L1) + Redis(L2)
+integrated:
+  cache:
+    enabled: true
+    redis-enabled: true
+    key-prefix: "integrated:cache:"
+    evict-topic: "integrated:cache:evict"
+    local-max-size: 10000
+    default-ttl-seconds: 600
+    ttls:
+      # 一轻通账号映射：默认 720 分钟，与原 user-cache-ttl-min 保持一致
+      yqt-account: 43200
+
+logging:
+  level:
+    com.example.yqt: INFO
+  pattern:
+    console: "%d{HH:mm:ss.SSS} %-5level [%thread] %logger{36} - %msg%n"
+
+yqt:
+  # ---------------- 开关（原字典 IS_OPEN / OA_PUSH_OFF / ...） ----------------
+  todo-open: true
+  oa-push-off: false
+  initiate-open: true
+  notify-open: true
+  alarm-open: true
+  # 预警已读是否回写 BPS 待阅。默认关：提醒被读掉不等于事情办了
+  alarm-read-confirm: false
+  notify-type-exclude: ""
+
+  # ---------------- 网关与鉴权 ----------------
+  # 注意：这是"我自己"的对外入口（走网关），不是下游服务地址
+  base-url: http://localhost:8088/mock
+  app-id: demo-app
+  app-key: demo-app-key
+  app-secret: demo-app-secret
+  # 静态 token 与 app-key/app-secret 二选一；这里走动态换取，静态留空
+  access-token: ""
+  token-url: http://localhost:8088/mock/iuap-api-auth/open-auth/selfAppAuth/getAccessToken
+
+  # ---------------- 跳转地址 ----------------
+  # 用模板把跳转固定到当前环境，避免 OA 报文里指向另一套环境的地址
+  todo-url-template: "http://localhost:8088/portal/todo?workitemId={workitemId}&processInstId={processInstId}&docNumber={docNumber}&processDefId={processDefId}&activityDefId={activityDefId}"
+  notify-url-template: ""
+  # 竹云免登包装模板，联调阶段留空即直连
+  wrap-template: ""
+
+  # ---------------- 账号映射 ----------------
+  staff-email-suffix: bjyq.com.cn
+  user-cache-ttl-min: 720
+  # 字典 MAP_账号 的人工覆盖，例如 zhangsan: guid-fixed-zhangsan
+  user-map: {}
+
+  # ---------------- 业务编码 ----------------
+  source: YQ_INVEST
+  service-code: invest
+  catcode1st: CAT_INVEST
+  label-code: ""
+  tab-id: ""
+
+  # ---------------- 回调与联调 ----------------
+  callback-token: demo-callback-token
+  connect-timeout: 5000
+  read-timeout: 8000
+  # 关键步骤落盘的痕迹文件，排查"有没有发出去"先看它
+  trace-file: ./logs/yqt-trace.log
+
+  # ---------------- 单接口地址覆盖（默认空：BASE_URL + 内置路径） ----------------
+  todo-push-url: ""
+  todo-done-url: ""
+  todo-revoke-url: ""
+  initiate-url: ""
+  notify-push-url: ""
+  notify-read-url: ""
+  alarm-push-url: ""
+  alarm-read-url: ""
+  staff-list-url: ""
