@@ -651,8 +651,12 @@ microservice-lab/
 ├── stop.bat                        按端口停服务
 ├── start-middleware.bat            MySQL + Redis + Nacos (+ Ollama)
 ├── deploy/                         真实可用的部署脚本 + Dockerfile + compose
+├── tools/                          验收脚本（可直接跑，只依赖 Node 内置模块）
+│   ├── accept-final.js             36 项：短路径 / 页面 / 12 个状态接口 / 裸 TCP
+│   ├── accept-labs{,2,3}.js        24 + 42 + 23 项：每个 lab 的实验接口
+│   └── verify-{doc2,readme}.js     两份文档的结构校验（不需要起服务）
 ├── docs/
-│   ├── LEARNING.md                 贯穿式学习手册（16 章 + 2 附录）
+│   ├── LEARNING.md                 贯穿式学习手册（23 章 + 2 附录）
 │   ├── legacy-monolith/            改造前的单体源码归档
 │   ├── legacy-eos/                 EOS 时代的原始实现归档
 │   └── demo-*.png
@@ -696,7 +700,7 @@ lab-xxx/
     │   ├── service/*.java                  每个实验一个类
     │   └── web/XxxController.java          控制器
     ├── main/resources/application.yml
-    └── test/java/...                       测试（8 个类 41 个用例）
+    └── test/java/...                       测试（6 个类 41 个用例）
 ```
 
 ---
