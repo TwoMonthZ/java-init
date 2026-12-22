@@ -91,8 +91,8 @@ for (const s of secs) {
 const qNums = [];
 let inQuiz = false;
 for (let i = 0; i < lines.length; i++) {
-  if (/^### 21\.2 自测题/.test(lines[i])) { inQuiz = true; continue; }
-  if (/^### 21\.3/.test(lines[i])) { inQuiz = false; break; }
+  if (/^### 19\.2 自测题/.test(lines[i])) { inQuiz = true; continue; }
+  if (/^### 19\.3/.test(lines[i])) { inQuiz = false; break; }
   if (inQuiz) { const m = lines[i].match(/^(\d+)\. /); if (m) qNums.push(Number(m[1])); }
 }
 const qDup = qNums.filter((n, i) => qNums.indexOf(n) !== i);

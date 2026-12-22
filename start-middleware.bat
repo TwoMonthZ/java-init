@@ -1,6 +1,6 @@
 @echo off
 REM ==========================================================================
-REM  Start the middleware that the 5 services depend on.
+REM  Start the middleware that the services depend on.
 REM  Run this BEFORE clicking Run in IDEA, otherwise every service exits with
 REM  "NacosException: Client not connected, current status:STARTING".
 REM

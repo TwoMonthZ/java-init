@@ -33,7 +33,7 @@ PID_DIR="${PID_DIR:-${APP_HOME}/run}"
 PID_FILE="${PID_DIR}/${APP_NAME}.pid"
 LOG_FILE="${LOG_DIR}/${APP_NAME}.log"
 
-# -Xmx256m：本机 16GB 要跑 13 个微服务，每个 256m 是上限（真实占用约 400~500MB）。
+# -Xmx256m：本机 16GB 要跑 10 个微服务，每个 256m 是上限（真实占用约 400~500MB）。
 # 注意：堆只是进程内存的一部分，容器的 memory limit 必须给到 -Xmx 的 1.5 倍左右，
 # 否则 JVM 还没 OOM，容器先 OOMKilled 了。
 JAVA_OPTS="${JAVA_OPTS:--Xms128m -Xmx256m -XX:+UseG1GC -XX:MaxGCPauseMillis=200}"

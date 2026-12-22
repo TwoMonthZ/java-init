@@ -6,18 +6,20 @@ import com.alibaba.fastjson.JSONObject;
 import dev.langchain4j.agent.tool.Tool;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
-import org.springframework.web.client.RestTemplate;
 
 /**
  * 提供给大模型的工具：查主数据（单位 / 员工 / 任职）。
  *
- * <p>这就是"AI 微服务"与"业务微服务"真正咬合的地方——模型本身不知道公司有哪些单位，
+ * <p>这就是"AI 服务"与"业务数据"真正咬合的地方——模型本身不知道公司有哪些单位，
  * 它只能表达"我要查一下 XXX"，由框架把这句话变成对 {@link #findOrg} 的调用，
  * 再把返回值塞回上下文。所以工具方法的返回值必须是**短的、结构化的、幂等的**：
  * 一次返回几百行会让 token 爆掉，而且模型很容易在中段开始丢字段。</p>
  *
- * <p>数据来源走服务发现（{@code lb://app-masterdata}），
- * 与网关用的是同一套注册表，没有硬编码 IP；本机单实例时等同于直连 8082。</p>
+ * <p>数据来源是**进程内的样例数据**（{@link #SAMPLE_ORGS} 等），不连任何其它服务：
+ * 这个工程是学习工程，工具调用的教学价值在于"模型说一句话 → 框架真的调了 Java 方法 →
+ * 返回值被塞回上下文"，而不在于数据存在哪。真实项目里这里可以换成
+ * {@code RestTemplate} 走服务发现、或查库、或调别人的 API，方法签名和 {@code @Tool}
+ * 注解都不用改。</p>
  *
  * <p>失败一律返回「没查到」而不是抛异常：工具抛异常会让整轮对话 500，
  * 而"这个单位不存在"本身就是模型需要的答案。这也意味着工具的返回值必须是
@@ -27,19 +29,51 @@ public class MasterDataTools {
 
     private static final Logger log = LoggerFactory.getLogger(MasterDataTools.class);
 
-    private final RestTemplate restTemplate;
-    private final String serviceUrl;
+    /** 样例单位：结构与主数据平台 /api/masterdata/orgs 的返回逐字段一致。 */
+    static final String SAMPLE_ORGS = "["
+            + "{\"code\":\"C1\",\"name\":\"控股总部\",\"porgCode\":null,\"seq\":\".100008.\","
+            + "\"orgType\":\"company\",\"statusDesc\":\"正常\"},"
+            + "{\"code\":\"C2\",\"name\":\"财务中心\",\"porgCode\":\"C1\",\"seq\":\".100008.100009.\","
+            + "\"orgType\":\"department\",\"statusDesc\":\"正常\"},"
+            + "{\"code\":\"C3\",\"name\":\"技术研发中心\",\"porgCode\":\"C1\",\"seq\":\".100008.100010.\","
+            + "\"orgType\":\"department\",\"statusDesc\":\"正常\"}]";
 
-    public MasterDataTools(RestTemplate restTemplate, String serviceUrl) {
-        this.restTemplate = restTemplate;
-        this.serviceUrl = serviceUrl;
+    /** 样例员工。 */
+    static final String SAMPLE_EMPLOYEES = "["
+            + "{\"code\":\"E10\",\"name\":\"赵六\",\"loginName\":\"zhaoliu2\",\"unitCode\":\"C2\","
+            + "\"unitName\":\"财务中心\",\"empStatus\":\"on\"},"
+            + "{\"code\":\"E11\",\"name\":\"孙七\",\"loginName\":\"sunqi\",\"unitCode\":\"C3\","
+            + "\"unitName\":\"技术研发中心\",\"empStatus\":\"on\"}]";
+
+    /** 样例任职：以员工工号为键的 Map，结构与 /api/masterdata/tenures 一致。 */
+    static final String SAMPLE_TENURES = "{"
+            + "\"E10\":[{\"rzCode\":\"R10\",\"orgName\":\"财务中心\",\"jobName\":\"会计\"},"
+            + "{\"rzCode\":\"R11\",\"orgName\":\"控股总部\",\"jobName\":\"主管\"}],"
+            + "\"E11\":[{\"rzCode\":\"R12\",\"orgName\":\"技术研发中心\",\"jobName\":\"工程师\"}]}";
+
+    private final String orgsJson;
+    private final String employeesJson;
+    private final String tenuresJson;
+
+    /** 默认构造：使用内置样例数据，不依赖任何外部服务。 */
+    public MasterDataTools() {
+        this(SAMPLE_ORGS, SAMPLE_EMPLOYEES, SAMPLE_TENURES);
+    }
+
+    /**
+     * 用自定义数据构造，便于测试"查不到 / 数据损坏"等分支。
+     * 三个参数都是 JSON 字符串，格式与样例一致。
+     */
+    public MasterDataTools(String orgsJson, String employeesJson, String tenuresJson) {
+        this.orgsJson = orgsJson;
+        this.employeesJson = employeesJson;
+        this.tenuresJson = tenuresJson;
     }
 
     @Tool("按单位编码或单位名称查询内部单位，返回单位编码、名称、上级单位与状态")
     public String findOrg(String codeOrName) {
         try {
-            String body = restTemplate.getForObject(serviceUrl + "/api/masterdata/orgs", String.class);
-            JSONArray orgs = JSON.parseArray(body);
+            JSONArray orgs = JSON.parseArray(orgsJson);
             if (orgs == null || orgs.isEmpty()) {
                 return "主数据里还没有任何单位。";
             }
@@ -77,8 +111,7 @@ public class MasterDataTools {
     @Tool("按员工工号或姓名查询员工，返回工号、姓名、登录名、所属单位与在职状态；也可传单位编码或单位名称，返回该单位下的员工名单")
     public String findEmployee(String codeOrName) {
         try {
-            String body = restTemplate.getForObject(serviceUrl + "/api/masterdata/employees", String.class);
-            JSONArray emps = JSON.parseArray(body);
+            JSONArray emps = JSON.parseArray(employeesJson);
             if (emps == null || emps.isEmpty()) {
                 return "主数据里还没有任何员工。";
             }
@@ -111,8 +144,7 @@ public class MasterDataTools {
             }
 
             // 没命中人，再看是不是在问某个单位下的人：「财务部下面有哪些人」
-            JSONArray orgs = JSON.parseArray(
-                    restTemplate.getForObject(serviceUrl + "/api/masterdata/orgs", String.class));
+            JSONArray orgs = JSON.parseArray(orgsJson);
             JSONObject org = matchByNameOrCode(orgs, key);
             if (org != null) {
                 String orgCode = org.getString("code");
@@ -146,14 +178,11 @@ public class MasterDataTools {
     @Tool("统计主数据里当前有多少个单位、多少个员工、多少条任职记录")
     public String summary() {
         try {
-            JSONArray orgs = JSON.parseArray(
-                    restTemplate.getForObject(serviceUrl + "/api/masterdata/orgs", String.class));
-            JSONArray emps = JSON.parseArray(
-                    restTemplate.getForObject(serviceUrl + "/api/masterdata/employees", String.class));
-            // /api/masterdata/tenures 返回的是 {"P1":[ {...}, ... ]} 这种"以员工为键"的 Map，
+            JSONArray orgs = JSON.parseArray(orgsJson);
+            JSONArray emps = JSON.parseArray(employeesJson);
+            // 任职是 {"E10":[ {...}, ... ]} 这种"以员工为键"的 Map，
             // 不是数组，所以要按键累加；直接当数组解析会抛 ClassCastException。
-            JSONObject tenureMap = JSON.parseObject(
-                    restTemplate.getForObject(serviceUrl + "/api/masterdata/tenures", String.class));
+            JSONObject tenureMap = JSON.parseObject(tenuresJson);
             int tenureCount = 0;
             if (tenureMap != null) {
                 for (String empCode : tenureMap.keySet()) {

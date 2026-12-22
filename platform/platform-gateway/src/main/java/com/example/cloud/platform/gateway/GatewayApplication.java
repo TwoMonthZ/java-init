@@ -9,16 +9,17 @@ import org.springframework.cloud.client.discovery.EnableDiscoveryClient;
  *
  * <p>职责：</p>
  * <ul>
- *   <li>按业务域把请求路由到 app-yqt / app-masterdata；</li>
- *   <li>承载演示页 {@code /index.html} 与 {@code /demo} 跳转。</li>
+ *   <li>按前缀把请求路由到 9 个 lab 服务；</li>
+ *   <li>承载首页 {@code home.html} 与各实验台页面，以及短路径跳转。</li>
  * </ul>
  *
  * <p>为了保持"路径不变"，路由规则故意做成前缀透传，不做 StripPrefix：</p>
  * <ul>
- *   <li>{@code /demo/api/**}、{@code /yqt/**}、{@code /mock/**}、{@code /portal/**} → 一轻通服务</li>
- *   <li>{@code /rest/services/masterdata/**}、{@code /api/masterdata/**} → 主数据服务</li>
+ *   <li>{@code /auth/**} → lab-auth；{@code /ai/**} → lab-ai；{@code /netty/**} → lab-netty</li>
+ *   <li>{@code /redis/**} → lab-redis；{@code /mq/**} → lab-mq；{@code /dist/**} → lab-distributed</li>
+ *   <li>{@code /web/**} → lab-web；{@code /spring/**} → lab-spring；{@code /ops/**} → lab-ops</li>
  * </ul>
- * 这两个前缀是原单体里既有的对外路径，改了就会打断上游。
+ * 下游服务的路径前缀就是网关前缀，形如 {@code /redis/state}。
  */
 @SpringBootApplication
 @EnableDiscoveryClient

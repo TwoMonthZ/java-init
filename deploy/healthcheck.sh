@@ -8,7 +8,7 @@
 #   livenessProbe（存活）
 #     问的是「进程还活着吗」。失败 → kubelet 重启容器。
 #     ★ 绝不能把依赖（Redis/MySQL/Nacos）的健康放进 liveness！★
-#       否则 Redis 抖动 10 秒 → 13 个服务同时被重启 → Redis 压力更大 → 雪崩。
+#       否则 Redis 抖动 10 秒 → 10 个服务同时被重启 → Redis 压力更大 → 雪崩。
 #       这就是所谓的「级联重启」，是 K8s 上最经典的自伤。
 #
 #   readinessProbe（就绪）

@@ -23,7 +23,7 @@ import java.util.Map;
  * <p>这几个接口的分工：
  * <ul>
  *   <li>POST /ai/chat —— 正常对话，带会话记忆；</li>
- *   <li>POST /ai/tool  —— 不经模型、直接调工具，用来验证"AI 服务能连上主数据服务"；</li>
+ *   <li>POST /ai/tool  —— 不经模型、直接调工具，用来单独验证工具本身是否可用；</li>
  *   <li>GET  /ai/session —— 看某会话在 Redis 里存了什么、还剩多久过期；</li>
  *   <li>DELETE /ai/session —— 清掉一个会话（等价于"新建对话"）；</li>
  *   <li>GET  /ai/state —— 当前 provider、模型名、会话条数等自检信息。</li>

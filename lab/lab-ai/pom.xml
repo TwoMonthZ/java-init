@@ -14,7 +14,7 @@
     <artifactId>lab-ai</artifactId>
     <packaging>jar</packaging>
     <name>lab-ai</name>
-    <description>langchain4j 智能助手服务：会话记忆落 Redis、工具调用主数据服务、模型可由配置在本地/云端之间切换</description>
+    <description>langchain4j 智能助手服务：会话记忆落 Redis、内置样例数据的工具调用、模型可由配置在本地/云端之间切换</description>
 
     <properties>
         <!-- langchain4j 0.35.0 是最后一个支持 Java 8 的版本；0.36.0 起 class 文件主版本升到 61(Java 17) -->
@@ -30,14 +30,6 @@
         <dependency>
             <groupId>com.alibaba.cloud</groupId>
             <artifactId>spring-cloud-starter-alibaba-nacos-discovery</artifactId>
-        </dependency>
-
-        <!-- @LoadBalanced RestTemplate 的拦截器在这个包里。缺了它不会报缺少 Bean，
-             而是运行期直接 UnknownHostException: app-masterdata —— 因为没有
-             LoadBalancerInterceptor 把服务名解析成实例地址。 -->
-        <dependency>
-            <groupId>org.springframework.cloud</groupId>
-            <artifactId>spring-cloud-starter-loadbalancer</artifactId>
         </dependency>
 
         <dependency>

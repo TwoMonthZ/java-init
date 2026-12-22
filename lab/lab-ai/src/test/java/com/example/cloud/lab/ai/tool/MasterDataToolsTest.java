@@ -1,7 +1,6 @@
 package com.example.cloud.lab.ai.tool;
 
 import org.junit.jupiter.api.Test;
-import org.springframework.web.client.RestTemplate;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -16,100 +15,79 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  *       此时回答"没有找到工号或姓名为「」的员工"对用户毫无意义；</li>
  *   <li><b>宽松匹配但不误命中单字符</b>：模型常把整句当参数传进来。</li>
  * </ol>
+ *
+ * <p>数据现在是进程内的样例数据（{@code SAMPLE_*}），不连任何服务；
+ * 下面大多数用例直接用默认构造，只在要模拟"数据损坏"时传自定义 JSON。</p>
  */
 class MasterDataToolsTest {
 
-    private static final String ORGS = "["
-            + "{\"code\":\"C1\",\"name\":\"控股总部\",\"porgCode\":null,\"seq\":\".100008.\","
-            + "\"orgType\":\"company\",\"statusDesc\":\"正常\"},"
-            + "{\"code\":\"C2\",\"name\":\"财务中心\",\"porgCode\":\"C1\",\"seq\":\".100008.100009.\","
-            + "\"orgType\":\"department\",\"statusDesc\":\"正常\"}]";
-
-    private static final String EMPS = "["
-            + "{\"code\":\"E10\",\"name\":\"赵六\",\"loginName\":\"zhaoliu2\",\"unitCode\":\"C2\","
-            + "\"unitName\":\"财务中心\",\"empStatus\":\"on\"}]";
-
-    /** 用固定 JSON 应答，避免测试依赖真实服务。 */
-    private static MasterDataTools tools(final String orgs, final String emps, final String tenures) {
-        RestTemplate stub = new RestTemplate() {
-            @Override
-            @SuppressWarnings("unchecked")
-            public <T> T getForObject(String url, Class<T> responseType, Object... uriVariables) {
-                if (url.endsWith("/orgs")) {
-                    return (T) orgs;
-                }
-                if (url.endsWith("/employees")) {
-                    return (T) emps;
-                }
-                return (T) tenures;
-            }
-        };
-        return new MasterDataTools(stub, "http://stub");
-    }
+    private static final MasterDataTools TOOLS = new MasterDataTools();
 
     @Test
     void 空入参时列举全部单位而不是回答没找到() {
-        String r = tools(ORGS, EMPS, "{}").findOrg(null);
-        assertTrue(r.contains("共有 2 个单位"), r);
-        assertTrue(r.contains("控股总部") && r.contains("财务中心"), r);
+        String r = TOOLS.findOrg(null);
+        assertTrue(r.contains("共有 3 个单位"), r);
+        assertTrue(r.contains("控股总部") && r.contains("财务中心") && r.contains("技术研发中心"), r);
     }
 
     @Test
     void 空入参时列举全部员工而不是回答没找到() {
-        String r = tools(ORGS, EMPS, "{}").findEmployee("");
-        assertTrue(r.contains("共有 1 名员工"), r);
+        String r = TOOLS.findEmployee("");
+        assertTrue(r.contains("共有 2 名员工"), r);
         assertTrue(r.contains("赵六") && r.contains("E10"), r);
+        assertTrue(r.contains("孙七") && r.contains("E11"), r);
     }
 
     @Test
     void 按编码精确命中() {
-        String r = tools(ORGS, EMPS, "{}").findOrg("C2");
+        String r = TOOLS.findOrg("C2");
         assertTrue(r.contains("财务中心") && r.contains("编码 C2"), r);
     }
 
     @Test
     void 按名称命中() {
-        String r = tools(ORGS, EMPS, "{}").findEmployee("赵六");
+        String r = TOOLS.findEmployee("赵六");
         assertTrue(r.contains("工号 E10"), r);
     }
 
     @Test
     void 整句入参也能命中() {
         // 模型把整句当参数传进来是常态
-        assertTrue(tools(ORGS, EMPS, "{}").findOrg("查一下单位 C2 是什么部门").contains("财务中心"));
-        assertTrue(tools(ORGS, EMPS, "{}").findEmployee("财务中心下面有哪些人").contains("赵六"));
+        assertTrue(TOOLS.findOrg("查一下单位 C2 是什么部门").contains("财务中心"));
+        assertTrue(TOOLS.findEmployee("财务中心下面有哪些人").contains("赵六"));
     }
 
     @Test
     void 单字符入参不会误命中() {
         // 「C」是所有 C 开头编码的前缀，做包含匹配会随便命中一个，必须要求 >=2 个字符
-        String r = tools(ORGS, EMPS, "{}").findOrg("C");
+        String r = TOOLS.findOrg("C");
         assertTrue(r.contains("没有找到"), r);
     }
 
     @Test
     void 查不到时附带现有编码清单() {
-        String r = tools(ORGS, EMPS, "{}").findOrg("ZZ9");
+        String r = TOOLS.findOrg("ZZ9");
         assertTrue(r.contains("现有单位编码") && r.contains("C1"), r);
     }
 
     @Test
     void 统计任职时要按员工键累加() {
-        // /api/masterdata/tenures 返回的是 {"E10":[...]} 这种 Map，不是数组
-        String r = tools(ORGS, EMPS, "{\"E10\":[{\"rzCode\":\"R10\"},{\"rzCode\":\"R11\"}]}").summary();
-        assertEquals("当前主数据：单位 2 个，员工 1 人，任职记录 2 条。", r);
+        String r = TOOLS.summary();
+        assertEquals("当前主数据：单位 3 个，员工 2 人，任职记录 3 条。", r);
     }
 
     @Test
-    void 下游异常时返回可读句子而不是抛出() {
-        RestTemplate boom = new RestTemplate() {
-            @Override
-            @SuppressWarnings("unchecked")
-            public <T> T getForObject(String url, Class<T> responseType, Object... uriVariables) {
-                throw new IllegalStateException("connection refused");
-            }
-        };
-        String r = new MasterDataTools(boom, "http://stub").summary();
-        assertTrue(r.contains("统计主数据时出错") && r.contains("connection refused"), r);
+    void 数据损坏时返回可读句子而不是抛出() {
+        MasterDataTools broken = new MasterDataTools("not json", "[]", "{}");
+        String r = broken.summary();
+        assertTrue(r.contains("统计主数据时出错"), r);
+    }
+
+    @Test
+    void 没有数据时给出空态而不是异常() {
+        MasterDataTools empty = new MasterDataTools("[]", "[]", "{}");
+        assertEquals("主数据里还没有任何单位。", empty.findOrg("C1"));
+        assertEquals("主数据里还没有任何员工。", empty.findEmployee("E10"));
+        assertEquals("当前主数据：单位 0 个，员工 0 人，任职记录 0 条。", empty.summary());
     }
 }

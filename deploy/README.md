@@ -165,7 +165,7 @@ Linux 的 `rm` 只删目录项；只要还有进程持有 inode 句柄，空间�
 **结论**：容器 `memory limit` 要给到 `-Xmx` 的 **1.3~1.5 倍**。
 按 256m 设 limit 必然被 OOMKilled（Java 进程被内核杀，堆 dump 都没有）。
 
-13 个微服务 × 256m 堆 ≈ 6~7GB 真实占用，16GB 机器才够，还要留 OS/MySQL/Redis/Nacos。
+10 个微服务 × 256m 堆 ≈ 4~5GB 真实占用，16GB 机器才够，还要留 OS/MySQL/Redis/Nacos。
 
 ### 坑 4：容器里的 `127.0.0.1` 不是宿主机
 
@@ -198,7 +198,7 @@ Nacos 2.x 增加了 **9848/9849 两个 gRPC 端口**。只开 8848 时，HTTP �
 
 ### 坑 7：探针参数配反，导致无限重启
 
-- `livenessProbe` 里查依赖 → Redis 抖动 → 13 个服务同时重启 → 雪崩
+- `livenessProbe` 里查依赖 → Redis 抖动 → 10 个服务同时重启 → 雪崩
 - `timeoutSeconds ≥ periodSeconds` → 探测重叠，行为不可预测
 - 慢启动应用没配 `startupProbe` → 还没起来就被 liveness 杀掉 → 循环重启
 

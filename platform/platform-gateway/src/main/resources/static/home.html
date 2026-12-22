@@ -84,12 +84,12 @@ code { padding:1px 5px; font-family:Consolas,monospace; font-size:12px; color:#0
 <!-- 顶栏：总标题 + 中间件状态 + 一键刷新 -->
 <div class="topbar">
   <h1><span class="mark">M</span>微服务学习工程</h1>
-  <span class="env">platform / app / lab 三层 · 13 个模块 · 网关 8088</span>
+  <span class="env">platform / lab 两层 · 11 个模块 · 网关 8088</span>
   <div class="who">
     <span class="chip"><i class="dot" id="mwDotDb"></i>MySQL <b>3306</b></span>
     <span class="chip"><i class="dot" id="mwDotRedis"></i>Redis <b>6379</b></span>
     <span class="chip"><i class="dot" id="mwDotNacos"></i>Nacos <b>8848</b></span>
-    <span class="chip">在线 <b id="liveCount">—</b>/13</span>
+    <span class="chip">在线 <b id="liveCount">—</b>/11</span>
     <button id="btnRefresh" style="padding:3px 11px;font-size:12px">刷新状态</button>
   </div>
 </div>
@@ -99,7 +99,7 @@ code { padding:1px 5px; font-family:Consolas,monospace; font-size:12px; color:#0
   <!-- 说明区：这工程是干什么的 -->
   <div class="hero">
     <h2>一个按「知识点」拆开的 Java 微服务学习工程</h2>
-    <p>这套代码原来是一个单体应用，被逐步改造成 <b>platform（底座）/ app（业务）/ lab（学习）</b> 三层。前两层是"像生产代码"的部分：网关、公共库、两条真实业务线；<b>lab 层才是为学习准备的</b>——每个模块只专注一个知识点，接口和页面都把"看不见的东西"变成能点的按钮和能看的数字。</p>
+    <p>这套代码分成 <b>platform（底座）/ lab（学习）</b> 两层。platform 是"像生产代码"的部分：网关 + 公共库；<b>lab 层才是为学习准备的</b>——每个模块只专注一个知识点，接口和页面都把"看不见的东西"变成能点的按钮和能看的数字。</p>
     <p>点任意一张卡片的「打开」进入该模块的实验台。灰色卡片是服务当前没启动的，按下面「怎么全部起来」里的命令拉起来即可。每个模块的端口都写在卡片上，也可以直接连端口调试，不必经过网关。</p>
     <div class="badge-row">
       <span class="tag blue">Spring Boot 2.7.18</span>
@@ -137,7 +137,7 @@ code { padding:1px 5px; font-family:Consolas,monospace; font-size:12px; color:#0
           <span class="spacer"></span>
           <span class="tag gray">jar 库</span>
         </div>
-        <div class="desc">两级缓存（Caffeine L1 + Redis L2）、统一响应封装 ApiResult、缓存失效广播。被 app-yqt / app-masterdata / lab-ai / lab-auth / lab-redis 等模块依赖，<b>不单独启动</b>。</div>
+        <div class="desc">两级缓存（Caffeine L1 + Redis L2）、统一响应封装 ApiResult、缓存失效广播。被 lab-ai / lab-auth / lab-redis 等模块依赖，<b>不单独启动</b>。</div>
         <div class="jd"><b>对应 JD：</b>⑤ 存储与缓存组件 · ⑧ 接口契约</div>
         <div class="card-foot">
           <span class="status"><i class="dot ok"></i>随依赖它的服务一起加载</span>
@@ -151,55 +151,13 @@ code { padding:1px 5px; font-family:Consolas,monospace; font-size:12px; color:#0
           <span class="port">8088</span>
           <span class="status" id="st-platform-gateway"><i class="dot wait"></i>检测中</span>
         </div>
-        <div class="desc">Spring Cloud Gateway，全工程唯一对外入口。18 条 <code>lb://</code> 路由按前缀透传到 11 个下游服务；承载本页与 4 个静态实验台页面。启动时预热负载均衡子上下文，避免首批请求 500。</div>
+        <div class="desc">Spring Cloud Gateway，全工程唯一对外入口。9 条 <code>lb://</code> 路由按前缀透传到 9 个 lab 服务；承载本页与 8 个静态实验台页面。启动时预热负载均衡子上下文，避免首批请求 500。</div>
         <div class="jd"><b>对应 JD：</b>② Spring Cloud · ⑥ 服务注册与发现</div>
         <div class="card-foot">
-          <a class="btn primary" href="/index.html">业务演示台</a>
-          <a class="btn" href="/redis.html">Redis</a>
+          <a class="btn primary" href="/redis.html">Redis</a>
           <a class="btn" href="/netty.html">Netty</a>
           <a class="btn" href="/rbac.html">RBAC</a>
-        </div>
-      </div>
-
-    </div>
-  </div>
-
-  <!-- ========== app 层 ========== -->
-  <div class="group">
-    <div class="group-head">
-      <h3>app 层 · 业务</h3>
-      <span class="sub">从原单体拆出来的两条真实业务线，要能跑、能对账、能验收</span>
-      <span class="path">app/</span>
-    </div>
-    <div class="cards">
-
-      <div class="card" id="card-app-yqt">
-        <div class="card-head">
-          <h4>app-yqt</h4>
-          <span class="spacer"></span>
-          <span class="port">8081</span>
-          <span class="status" id="st-app-yqt"><i class="dot wait"></i>检测中</span>
-        </div>
-        <div class="desc">一轻通 OA 集成：待办三动作（推送/办结/撤销）、待阅与预警通知、回调鉴权、token 共享换发、账号映射三级降级（工号→姓名→邮箱）。数据落 MySQL，账号映射走两级缓存。</div>
-        <div class="jd"><b>对应 JD：</b>② Spring Boot · ⑤ 缓存 · ⑥ 幂等</div>
-        <div class="card-foot">
-          <a class="btn primary" href="/index.html">打开演示台</a>
-          <a class="btn" id="lnk-yqt-state" href="/demo/api/state" target="_blank" rel="noopener">/demo/api/state</a>
-        </div>
-      </div>
-
-      <div class="card" id="card-app-masterdata">
-        <div class="card-head">
-          <h4>app-masterdata</h4>
-          <span class="spacer"></span>
-          <span class="port">8082</span>
-          <span class="status" id="st-app-masterdata"><i class="dot wait"></i>检测中</span>
-        </div>
-        <div class="desc">主数据平台接收端：机构/员工/任职三类报文入库，组织树 seq 两段式回填（先父后子，按层级排序），号段表替代达梦 SEQUENCE。对外报文格式是硬契约，一个字都不能改。</div>
-        <div class="jd"><b>对应 JD：</b>⑤ MySQL 设计 · ⑥ 最终一致 · ⑧ 接口契约</div>
-        <div class="card-foot">
-          <a class="btn primary" href="/api/masterdata/orgs" target="_blank" rel="noopener">查看机构表</a>
-          <a class="btn" href="/rest/services/masterdata" target="_blank" rel="noopener">健康检查</a>
+          <a class="btn" href="/mq.html">MQ</a>
         </div>
       </div>
 
@@ -356,27 +314,28 @@ code { padding:1px 5px; font-family:Consolas,monospace; font-size:12px; color:#0
   <!-- 启动说明 -->
   <div class="hero">
     <h2>怎么全部起来</h2>
-    <p>这台机器只有 16GB 内存，<b>13 个服务不能同时启动</b>（每个 Spring Boot 进程常驻 150–300MB）。所以启动脚本按组来，并且每个进程限制 <code>-Xmx256m</code>。</p>
+    <p>这台机器 16GB 内存，10 个可运行服务全起实测约 2.1GB（加 Nacos 约 2.5GB）。日常学习仍建议按组启动，把内存留给 IDE，每个进程都限制 <code>-Xmx256m</code>。</p>
     <p><b>第一步</b>：起中间件（MySQL / Redis / Nacos，可选 Ollama）。<br>
        <code>start-middleware.bat</code></p>
     <p><b>第二步</b>：按需要起服务。全量构建一次之后，可以只起某个组。<br>
-       <code>run.bat core</code> —— gateway + app-yqt + app-masterdata + lab-auth（约 1.1GB）<br>
-       <code>run.bat lab&nbsp;&nbsp;</code> —— 9 个 lab 模块（约 2.2GB，建议分两批）<br>
-       <code>run.bat all&nbsp;&nbsp;</code> —— 全部 13 个（内存不够时会 OOM，慎用）</p>
+       <code>run.bat auth</code> —— gateway + lab-auth（约 0.4GB）<br>
+       <code>run.bat data</code> / <code>run.bat http</code> —— 按兴趣选一组（每组 4 个，约 0.8GB）<br>
+       <code>run.bat lab&nbsp;&nbsp;</code> —— gateway + 9 个 lab，共 10 个服务（约 2.1GB）<br>
+       <code>run.bat all&nbsp;&nbsp;</code> —— 与 lab 相同</p>
     <p><b>第三步</b>：回到本页点「刷新状态」，卡片左边变绿就说明那个模块起来了。</p>
-    <div class="tip"><b>红色感叹号？</b>在 IDEA 里点 Run 全部失败，99% 是 <b>Nacos 没启动</b>。这 13 个服务都带 <code>@EnableDiscoveryClient</code>，注册是强制的，连不上 Nacos 会在启动末尾抛 <code>NacosException: Client not connected, current status:STARTING</code> 然后退出。先跑 <code>start-middleware.bat</code>，确认 <code>http://127.0.0.1:8848/nacos</code> 能打开，再点 Run。单机调试不想起 Nacos 时，给 VM options 加 <code>--spring.cloud.nacos.discovery.enabled=false</code> 也能跑起来（只是不注册，网关就找不到它）。</div>
-    <div class="note"><b>端口怎么记：</b>平台与业务段是 <b>808x</b>（8081 yqt / 8082 masterdata / 8088 gateway），学习段是 <b>818x</b>（8181 auth / 8182 ai / 8183 netty / 8184 redis / 8185 mq / 8186 distributed / 8187 web / 8188 spring / 8189 ops）。最后一位数字基本就是模块在列表里的位置，看到 8184 就知道是 Redis。</div>
+    <div class="tip"><b>红色感叹号？</b>在 IDEA 里点 Run 全部失败，99% 是 <b>Nacos 没启动</b>。这 11 个服务都带 <code>@EnableDiscoveryClient</code>，注册是强制的，连不上 Nacos 会在启动末尾抛 <code>NacosException: Client not connected, current status:STARTING</code> 然后退出。先跑 <code>start-middleware.bat</code>，确认 <code>http://127.0.0.1:8848/nacos</code> 能打开，再点 Run。单机调试不想起 Nacos 时，给 VM options 加 <code>--spring.cloud.nacos.discovery.enabled=false</code> 也能跑起来（只是不注册，网关就找不到它）。</div>
+    <div class="note"><b>端口怎么记：</b>平台段是 <b>808x</b>（8088 gateway）；学习段是 <b>818x</b>（8181 auth / 8182 ai / 8183 netty / 8184 redis / 8185 mq / 8186 distributed / 8187 web / 8188 spring / 8189 ops）。最后一位数字基本就是模块在列表里的位置，看到 8184 就知道是 Redis。</div>
   </div>
 
   <div class="hero">
     <h2>这套工程对应 JD 的哪些条</h2>
     <p><b>② Java / Spring Boot / Spring Cloud / 设计模式 / 源码阅读</b> → platform-gateway（路由与过滤器链）、lab-spring（Bean 生命周期、自动装配、AOP、6 个设计模式的真实位置）</p>
     <p><b>③ LLM 应用核心概念</b> → lab-ai（Tool Calling、多轮会话、上下文预算、四层兜底装饰链）</p>
-    <p><b>④ AI 输出校验与闭环验证</b> → lab-ai 的 ToolCallTextRecoveryModel / ToolCallNudgeModel（把模型"写成文本的工具调用"还原、"该查不查"强制重试），以及全工程的 41 个单元测试</p>
+    <p><b>④ AI 输出校验与闭环验证</b> → lab-ai 的 ToolCallTextRecoveryModel / ToolCallNudgeModel（把模型"写成文本的工具调用"还原、"该查不查"强制重试），以及全工程的单元测试</p>
     <p><b>⑤ MySQL / Redis（Cluster key 设计、Lua、Stream）/ 消息队列</b> → lab-redis（key 设计 + Lua + pipeline + ZSET 延迟队列）、lab-mq（Stream 消费组 / 死信 / 幂等）、platform-common（两级缓存）</p>
     <p><b>⑥ 分布式常见问题 / HTTP-SSE / 并发包</b> → lab-distributed（幂等、租约、最终一致、重试熔断、服务发现、分布式 ID）、lab-web（SSE、背压、超时链路、线程池）、lab-netty（EventLoop、并发实测）</p>
     <p><b>⑦ Linux / Shell / CI-CD / 日志与 APM</b> → lab-ops（手写指标 + Prometheus 文本、ThreadLocal 链路、健康检查分离）与 <code>deploy/</code> 下的启动、停止、健康检查、日志轮转脚本</p>
-    <p><b>⑧ 接口契约 / 部署步骤 / 踩坑结论写成文档</b> → <code>README.md</code>（操作手册）与 <code>docs/LEARNING.md</code>（17 章贯穿式学习手册，含 39 条踩坑总账）</p>
+    <p><b>⑧ 接口契约 / 部署步骤 / 踩坑结论写成文档</b> → <code>README.md</code>（操作手册）与 <code>docs/LEARNING.md</code>（贯穿式学习手册，含踩坑总账）</p>
   </div>
 
 </div>
@@ -389,8 +348,6 @@ code { padding:1px 5px; font-family:Consolas,monospace; font-size:12px; color:#0
   // health 为空表示该模块不单独启动（platform-common 是 jar 库）。
   var MODULES = [
     { key: 'platform-gateway', health: '/' },
-    { key: 'app-yqt', health: '/demo/api/state' },
-    { key: 'app-masterdata', health: '/rest/services/masterdata' },
     { key: 'lab-redis', health: '/redis/state' },
     { key: 'lab-mq', health: '/mq/state' },
     { key: 'lab-distributed', health: '/dist/state' },
@@ -402,7 +359,7 @@ code { padding:1px 5px; font-family:Consolas,monospace; font-size:12px; color:#0
     { key: 'lab-netty', health: '/netty/state' }
   ];
   var MW = [
-    { key: 'mysql', label: 'MySQL', probe: '/rest/services/masterdata', dot: 'mwDotDb', dot2: 'mwDb', text: 'mwDbV', okText: '3306 已连接' },
+    { key: 'mysql', label: 'MySQL', probe: '/auth/state', dot: 'mwDotDb', dot2: 'mwDb', text: 'mwDbV', okText: '3306 已连接' },
     { key: 'redis', label: 'Redis', probe: '/redis/state', dot: 'mwDotRedis', dot2: 'mwRedis', text: 'mwRedisV', okText: '6379 已连接' },
     { key: 'nacos', label: 'Nacos', probe: '/auth/state', dot: 'mwDotNacos', dot2: 'mwNacos', text: 'mwNacosV', okText: '8848 已连接' }
   ];
@@ -455,7 +412,7 @@ code { padding:1px 5px; font-family:Consolas,monospace; font-size:12px; color:#0
     Promise.all(jobs).then(function (results) {
       var live = 0, i;
       for (i = 0; i < results.length; i++) { if (results[i]) { live++; } }
-      // platform-common 也算一个"在"的模块，所以这里的分母是 13（12 个有端口的 + 1 个库）
+      // platform-common 也算一个"在"的模块，所以这里的分母是 11（10 个有端口的 + 1 个库）
       $('liveCount').textContent = String(live + 1);
     }).then(function () {
       // 中间件状态用同一批探测结果推断：MySQL 活着 masterdata 才可能起来，等等。

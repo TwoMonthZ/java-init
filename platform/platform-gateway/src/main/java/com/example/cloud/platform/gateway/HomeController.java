@@ -22,7 +22,6 @@ import org.springframework.web.bind.annotation.RestController;
  * <p>短路径清单：</p>
  * <ul>
  *   <li>{@code /} → home.html —— 学习工程总入口（模块导航 + 状态探测）</li>
- *   <li>{@code /demo} → index.html —— 一轻通业务演示台</li>
  *   <li>{@code /rbac} → rbac.html —— RBAC 权限管理台</li>
  *   <li>{@code /netty} → netty.html —— Netty 学习控制台</li>
  *   <li>{@code /redis} → redis.html —— Redis 深水区实验台</li>
@@ -43,18 +42,12 @@ public class HomeController {
      * 就会通过 /xxx 被直接读到。白名单多写一行，换掉一整类隐患。</p>
      */
     private static final Set<String> PAGES = new HashSet<String>(Arrays.asList(
-            "home", "index", "rbac", "netty", "redis", "mq", "dist", "web", "spring", "ops"));
+            "home", "rbac", "netty", "redis", "mq", "dist", "web", "spring", "ops"));
 
     /** 根路径给学习工程总入口。 */
     @GetMapping("/")
     public ResponseEntity<Void> root() {
         return redirect("/home.html");
-    }
-
-    /** 一轻通业务演示台（原来单体时代的入口，保留不变）。 */
-    @GetMapping("/demo")
-    public ResponseEntity<Void> demo() {
-        return redirect("/index.html");
     }
 
     /** 权限管理台入口。 */

@@ -346,9 +346,9 @@ public class RuntimeLab {
         out.put("timezone", java.util.TimeZone.getDefault().getID());
         out.put("fileEncoding", System.getProperty("file.encoding"));
         out.put("osName", System.getProperty("os.name"));
-        out.put("xmxHint", "-Xmx 只是堆上限。「13 个微服务 × 256m」是这台 16GB 机器的合理分配："
-                + "每个进程真实占用约 400~500MB（堆 256m + 元空间 + 线程栈 + 直接内存），"
-                + "13 个合计约 6GB，留出 OS/MySQL/Redis/Nacos 的余量。");
+        out.put("xmxHint", "-Xmx 只是堆上限。「10 个可运行服务 × 256m」是这台 16GB 机器的合理分配："
+                + "每个进程常驻约 180~240MB（堆 256m 上限 + 元空间 + 线程栈 + 直接内存），"
+                + "10 个全起实测约 2.1GB（加 Nacos 约 2.5GB），留出 OS/MySQL/Redis/IDE 的余量。");
         out.put("inputArgsHint", "getInputArguments() 是 JVM 启动时真正生效的参数。"
                 + "排查「-Xmx 没生效」时先看这里，而不是看 Dockerfile——"
                 + "命令行里后出现的参数会覆盖前面的，环境变量 JAVA_OPTS 也常常被写死。");

@@ -1,4 +1,4 @@
-// 最终全量验收：13 个服务的对外入口 + 10 个页面 + 首页状态探测
+// 最终全量验收：11 个模块（10 个有端口的 + platform-common）的对外入口 + 9 个页面 + 首页状态探测
 const http = require('http');
 
 function req(path, method, body, headers) {
@@ -33,7 +33,7 @@ function json(r) { try { return JSON.parse(r.body); } catch (e) { return null; }
 
 (async () => {
   console.log('===== A. 短路径 302 =====');
-  const shorts = [['/', '/home.html'], ['/demo', '/index.html'], ['/rbac', '/rbac.html'],
+  const shorts = [['/', '/home.html'], ['/rbac', '/rbac.html'],
     ['/netty', '/netty.html'], ['/redis', '/redis.html'], ['/mq', '/mq.html'],
     ['/dist', '/dist.html'], ['/web', '/web.html'], ['/spring', '/spring.html'],
     ['/ops', '/ops.html'], ['/home', '/home.html']];
@@ -47,20 +47,18 @@ function json(r) { try { return JSON.parse(r.body); } catch (e) { return null; }
   }
 
   console.log('');
-  console.log('===== B. 10 个页面都能打开 =====');
-  for (const p of ['/home.html', '/index.html', '/rbac.html', '/netty.html', '/redis.html',
+  console.log('===== B. 9 个页面都能打开 =====');
+  for (const p of ['/home.html', '/rbac.html', '/netty.html', '/redis.html',
     '/mq.html', '/dist.html', '/web.html', '/spring.html', '/ops.html']) {
     const r = await req(p);
     ok(`${p} 200 (${r.body.length}B)`, r.status === 200 && r.body.length > 5000, r.status + ' ' + r.body.length);
   }
 
   console.log('');
-  console.log('===== C. 首页探测到的 12 个模块状态接口 =====');
+  console.log('===== C. 首页探测到的 10 个模块状态接口 =====');
   const probes = [
     // 首页对网关自己的探测走 /home.html：/ 是 302，http 客户端会原样拿到 302
     ['platform-gateway', '/home.html', (j) => true],
-    ['app-yqt', '/demo/api/state', (j) => !!j],
-    ['app-masterdata', '/api/masterdata/orgs', (j) => Array.isArray(j) || Array.isArray(j.data)],
     ['lab-auth', '/auth/state', (j) => j.data.service === 'lab-auth'],
     ['lab-ai', '/ai/state', (j) => j.data.provider],
     ['lab-netty', '/netty/state', (j) => j.data.servers.length === 2],

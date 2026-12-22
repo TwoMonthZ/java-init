@@ -13,39 +13,11 @@ spring:
       # 不做全局 StripPrefix：下游服务自己带着前缀，路径与单体时代完全一致
       #
       # 两段端口记法：
-      #   808x 平台与业务   8081 app-yqt | 8082 app-masterdata | 8088 platform-gateway
+      #   808x 平台          8088 platform-gateway
       #   818x 学习实验台   8181 lab-auth | 8182 lab-ai | 8183 lab-netty | 8184 lab-redis
       #                     8185 lab-mq  | 8186 lab-distributed | 8187 lab-web
       #                     8188 lab-spring | 8189 lab-ops
       routes:
-        # ==================== app：业务样板 ====================
-        # ---------- 一轻通服务 ----------
-        - id: yqt-demo-api
-          uri: lb://app-yqt
-          predicates:
-            - Path=/demo/api/**
-        - id: yqt-callback
-          uri: lb://app-yqt
-          predicates:
-            - Path=/yqt/**
-        - id: yqt-mock
-          uri: lb://app-yqt
-          predicates:
-            - Path=/mock/**
-        - id: yqt-portal
-          uri: lb://app-yqt
-          predicates:
-            - Path=/portal/**
-        # ---------- 主数据服务 ----------
-        - id: masterdata-receive
-          uri: lb://app-masterdata
-          predicates:
-            - Path=/rest/services/masterdata/**
-        - id: masterdata-debug
-          uri: lb://app-masterdata
-          predicates:
-            - Path=/api/masterdata/**
-
         # ==================== lab：知识点实验台 ====================
         # ---------- RBAC：认证 / 权限 ----------
         # 前缀透传不裁剪：下游 @RequestMapping("/auth") 收到的就是 /auth/xxx，
@@ -113,7 +85,7 @@ spring:
           uri: lb://lab-ops
           predicates:
             - Path=/ops/**
-      # 下游超时：一轻通要发外网 HTTP，放宽一些
+      # 下游超时：给得比较松，普通接口的快速失败靠各服务自己的超时配置
       httpclient:
         connect-timeout: 5000
         # SSE 长连接会被这个值掐断，所以给到 5 分钟；普通接口的快速失败靠各服务自己的超时配置

@@ -24,15 +24,15 @@ import org.springframework.stereotype.Component;
  * which is not supported in thread reactor-http-nio-2}，那个请求得到 500：
  *
  * <pre>
- * 21:12:05.153 ERROR [reactor-http-nio-2] 500 Server Error for HTTP GET "/demo/api/state"
+ * 21:12:05.153 ERROR [reactor-http-nio-2] 500 Server Error for HTTP GET "/redis/state"
  * java.lang.IllegalStateException: block()/blockFirst()/blockLast() are blocking ...
  *   at ...WeightCalculatorWebFilter.lambda$onApplicationEvent$0(WeightCalculatorWebFilter.java:133)
  *   at ...NamedContextFactory.createContext(NamedContextFactory.java:155)
  * </pre>
  *
  * <p>这是 Spring Cloud Gateway 3.1.x 的框架内部顺序问题，不是本项目配置错。
- * 现象上就是"网关重启后头几个请求偶发 500，重试就好了"，但演示页每 5 秒轮询
- * /demo/api/state，一旦重启就会在浏览器上冒一个红叉，看起来像不稳定。
+ * 现象上就是"网关重启后头几个请求偶发 500，重试就好了"，但首页每 30 秒轮询各个
+ * /state 接口，一旦重启就会在浏览器上冒一个红叉，看起来像不稳定。
  *
  * <p>修法：抢在 Web 服务器启动之前（phase 比 WebServerStartStopLifecycle 的
  * {@code Integer.MAX_VALUE - 1} 更早 1 格），在主线程上把所有 lb:// 路线的子上下文先建出来。
@@ -94,7 +94,7 @@ public class LoadBalancerWarmup implements SmartLifecycle {
     }
 
     /**
-     * 从路由 uri 里取服务名：{@code lb://app-yqt} → {@code app-yqt}。
+     * 从路由 uri 里取服务名：{@code lb://lab-redis} → {@code lab-redis}。
      * 非 lb 协议（http/https/ws 等直连路由）不需要负载均衡上下文，返回 null。
      */
     private static String serviceIdOf(URI uri) {

@@ -14,12 +14,9 @@ import dev.langchain4j.service.AiServices;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 import org.springframework.boot.context.properties.EnableConfigurationProperties;
-import org.springframework.cloud.client.loadbalancer.LoadBalanced;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.data.redis.core.StringRedisTemplate;
-import org.springframework.http.client.SimpleClientHttpRequestFactory;
-import org.springframework.web.client.RestTemplate;
 
 import java.time.Duration;
 
@@ -124,19 +121,11 @@ public class AiConfig {
         };
     }
 
-    /** 服务间调用用 LoadBalanced：走 Nacos 注册表，本机单实例时等价于直连。 */
     @Bean
-    @LoadBalanced
-    public RestTemplate loadBalancedRestTemplate() {
-        SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
-        factory.setConnectTimeout(3000);
-        factory.setReadTimeout(10000);
-        return new RestTemplate(factory);
-    }
-
-    @Bean
-    public MasterDataTools masterDataTools(RestTemplate loadBalancedRestTemplate) {
-        return new MasterDataTools(loadBalancedRestTemplate, "http://app-masterdata");
+    public MasterDataTools masterDataTools() {
+        // 工具查的是进程内样例数据，不连别的服务；真实项目里换成
+        // @LoadBalanced RestTemplate 走 lb://xxx 或直接查库，方法签名与 @Tool 不变。
+        return new MasterDataTools();
     }
 
     @Bean
